@@ -230,10 +230,23 @@ namespace fire002
 		t->sub = 0;
 	}
 
-	// `count` flames around target `slot`
-	static void StartFlames(int slot, int count)
+	// a flame's delay (rand % mod + step x k) = the exe's own operands, so a mod that patches them changes
+	// this port too (Cronos FireFlameDelay.hext: rand % 3 + k), unless an editor changed the parameters:
+	//   one target: mov ecx, 6 at 0x62A4CC (its value at 0x62A4CD); lea edx, [edx+ebx*2] at 0x62A4D3 (the
+	//               step is its scale: SIB byte 0x62A4D5)
+	//   several:    mov ecx, 6 at 0x629ADB (its value at 0x629ADC), one flame each (no step)
+	static const uint32_t DELAY_MOD_SINGLE = 0x62A4CD, DELAY_SIB_SINGLE = 0x62A4D5, DELAY_MOD_MULTI = 0x629ADC;
+
+	// `count` flames around target `slot` (delay operands: see above; sib_at 0: no step)
+	static void StartFlames(int slot, int count, uint32_t mod_at, uint32_t sib_at)
 	{
-		const FlameRolls r = FlameRollsOf(P().flames);
+		FlameRolls r = FlameRollsOf(P().flames);
+		if (P().flames.delay.mod == DEFAULTS.flames.delay.mod && P().flames.delay.step == DEFAULTS.flames.delay.step)
+		{
+			const int32_t mod = var<int32_t>(mod_at);
+			if (mod > 0) r.delay_mod = mod;
+			if (sib_at) r.delay_step = 1 << (var<uint8_t>(sib_at) >> 6);
+		}
 		const int32_t spread = FlameSpread(EntitySize(slot), r);
 		int16_t pos[4];
 		GetDefaultEffectPosition(Entity(slot), pos);
@@ -256,7 +269,7 @@ namespace fire002
 		if (d->sub == tp.chain_tick) SpawnNextDirector(d);
 		d->sub++;
 		if (d->counter == tp.flames_tick)   // one flame around each target
-			for (int k = 0; k < Ctx()->actions[d->action].target_count; k++) StartFlames(Ctx()->actions[d->action].targets[k * TARGET_STRIDE], 1);
+			for (int k = 0; k < Ctx()->actions[d->action].target_count; k++) StartFlames(Ctx()->actions[d->action].targets[k * TARGET_STRIDE], 1, DELAY_MOD_MULTI, 0);
 		if (d->counter == tp.damage_tick)
 		{
 			ActionData *ad = &Ctx()->actions[d->action];
@@ -280,7 +293,7 @@ namespace fire002
 		d->sub++;
 		if (TargetFree()[slot] == 0 && d->counter == 0) return 0;
 		if (d->counter == 0) TargetFree()[slot] = 0;
-		if (d->counter == tp.flames_tick) StartFlames(slot, P().flames.count);
+		if (d->counter == tp.flames_tick) StartFlames(slot, P().flames.count, DELAY_MOD_SINGLE, DELAY_SIB_SINGLE);
 		if (d->counter == tp.damage_tick) ApplyActionResultToTarget(Ctx()->actions[d->action].targets);
 		if (d->counter == tp.sound_tick)
 		{
@@ -400,7 +413,7 @@ namespace fire002
 			{ PART_SPARKS, "sparks", "Sparks", "Shared effect sprites drifting from each flame, slowing, shrinking" },
 		};
 		static const fxp::Group GROUPS[] = {
-			{ "flames.delay", "Delay", "Flame k (0, 1...) waits rand % Mod + Step x k ticks before its first frame" },
+			{ "flames.delay", "Delay", "Flame k (0, 1...) waits rand % Mod + Step x k ticks before its first frame (left at 6 and 2: the exe's own values, which a mod may patch)" },
 			{ "flames.spread", "Spread", "Around the target's effect position, each axis + rand % s - s / 2: s = the target's size x Times / 4096, at most At most" },
 			{ "flames.lift", "Lift", "A flame lower than the target's height - Low goes up: y += Base - rand % Mod" },
 			{ "flames.scale", "Size", "Base + rand % Mod (4096: the sequence's own size)" },
