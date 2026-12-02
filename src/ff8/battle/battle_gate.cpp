@@ -1414,10 +1414,37 @@ static uint32_t ff8_bgate_camanim_ri = 0;
 // the VANILLA step (16 per call, never halved - see the install-site note on the hang), as vanilla
 // runs it on its own data's tick. Effect code (15 Hz) only STARTS a track (Battle_PlayCameraAnimation);
 // the player task (BD_LINK_TASK_HEADER_CAMERA) steps it every frame.
+//
+// A block's last 30 Hz tick holds the camera. Per call, ProcessCameraAnimation shows the pose at
+// CurrentAnimationTime, then adds 16; a block of T ticks (TotalAnimationDuration 16*T) shows times
+// 0..T-1, so its last pose is at (T-1)/T of its curve, never at its end. Converted, the block has
+// 2T ticks: tick 2k is the vanilla tick k and tick 2T-2 the vanilla end, (T-1)/T - but tick 2T-1
+// then shows (2T-1)/2T, half a vanilla tick further. A camera still moving at its last tick (a
+// shot flying off: 22 of the 2183 stage camera animations, up to 1450 units, stage 71 set 1 anim 0)
+// ended past where vanilla stops. That tick now keeps the tick 2T-2 pose and only does what the
+// call would have done besides: time += 16 (block over) and the lens at its end (v37 = 4096).
+static constexpr uintptr_t FF8_BGATE_CAMANIM_PAUSE_FLAGS = 0x1D96A9C; // & 0x101: the time does not advance
+static constexpr uintptr_t FF8_BGATE_CAMANIM_FOV = 0x1D8E038;
+static constexpr uintptr_t FF8_BGATE_CAMANIM_ROLL = 0x1D977A2;
+
 int __cdecl ff8_bgate_camanim_hook(void *task)
 {
 	if (!ff8_bgate_data_tick())
 		return 0; // 60 fps only: between two data ticks, the camera struct stays put
+	// BdTaskDataStruct_ReadCameraAnimation +0x0C: BattleStageCameraMainData (+6 EndingFov,
+	// +10 EndingCameraRoll, +12 CurrentAnimationTime, +14 TotalAnimationDuration)
+	uint8_t *cs = task ? *(uint8_t **)((uint8_t *)task + 0x0C) : nullptr;
+	if (cs && (*(uint32_t *)FF8_BGATE_CAMANIM_PAUSE_FLAGS & 0x101) == 0)
+	{
+		const int16_t current = *(int16_t *)(cs + 12), total = *(int16_t *)(cs + 14);
+		if (total >= 32 && current == total - 16)
+		{
+			*(int16_t *)(cs + 12) = total;
+			*(int16_t *)FF8_BGATE_CAMANIM_FOV = *(int16_t *)(cs + 6);
+			*(int16_t *)FF8_BGATE_CAMANIM_ROLL = *(int16_t *)(cs + 10);
+			return 0;
+		}
+	}
 	unreplace_function(ff8_bgate_camanim_ri);
 	int r = ff8_bgate_camanim_orig(task);
 	rereplace_function(ff8_bgate_camanim_ri);
