@@ -48,7 +48,9 @@
 //   Tile      - the white tile (0x72 / 0x73) its level num / den of the way to the next tick's.
 //   Rocks / sprites - (draw then update) the node num / den of the way to its update (positions, the rocks' angles); flipbook
 //               frames switch on the real frame; a node that ends on the next tick is not drawn at 1.
-// A part the next tick will not draw is held up to 1 and not drawn at 1. Zell's / the target's positions and flags, the screen
+// A part the next tick will not draw is held up to 1 and not drawn at 1. Zell and the target drawn by the engine: HeldEntities
+// lists them to the frame gate (the throw, the rise and the fall continuous, the placements discrete: unlisted, a held frame
+// drew them a whole tick ahead, jumping at 15 Hz against the camera in the fall). Their flags, the screen
 // flash (the root's) and the camera return are the engine's. Nothing here writes game state: the module globals, both packet
 // cursors (private buffers holding the real tick's packets under the replay), the frame arena, the Field_Alloc scratch, the
 // shadow-rotation scratch, the screen vertex buffer (0x1D98B3C), the render scratch words, the screen flash words (the capture
@@ -797,6 +799,25 @@ namespace beat216
 		}
 		return true;
 	}
+
+	// held-frame entities (fx_held.h HeldEntity, drawn by the frame gate): Zell and the target, moved by the director
+	static int HeldEntities(ff8fx::HeldEntity *out, int max)
+	{
+		if (!HeldReady() || !g_dir || g_dir_counter < 0 || max < 2) return 0;
+		const int32_t c = g_dir_counter;
+		ff8fx::HeldEntity &z = out[0];
+		held_entity_init(z, Caster());
+		// placed before the target (9), up to it (0x17), in the air (0x47), back at the anchor (0x71), landing (0x7E)
+		if (c == 9 || c == 0x17 || c == 0x47 || c == 0x71 || c == 0x7E)
+			for (int q = 0; q < 3; q++) held_entity_jump(z, q);
+		if (c == 9 || c == 0x71 || c == 0x7F)
+			for (int q = 3; q < 6; q++) held_entity_jump(z, q);
+		ff8fx::HeldEntity &t = out[1];
+		held_entity_init(t, Target());
+		if (c == 0 || c == 0x47 || c == 0x71)
+			for (int q = 0; q < 3; q++) held_entity_jump(t, q);
+		return Caster() == Target() ? 1 : 2;
+	}
 }
 
 	static void register_mag216_held()
@@ -811,5 +832,6 @@ namespace beat216
 		mark_held(ORIG_EmberTask);
 		register_module_held(216, HeldReady, HeldFrame);
 		register_module_camera(216, HeldCamera);
+		register_module_entity(216, HeldEntities);
 	}
 }

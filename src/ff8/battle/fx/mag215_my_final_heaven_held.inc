@@ -39,6 +39,9 @@
 //               weapon; the bone matrices put back), the world matrix (+0x40) from the one the real draw used to the one the
 //               frame holds (the director / the engine rebuild it from the position: the next draw's). The targets' switch from
 //               the spin to standing (0x106) is a cut: held below 1, the next draw at 1.
+// Zell drawn by the engine: the director writes his world translation every tick (the frame of tick N draws his position N):
+// HeldEntities lists it to the frame gate, num / den of the way to his next position (unlisted he stood still on the held frames
+// while the ball at his hand moved on); his placements (0x4C / 0xB6) are cuts.
 // A part the next tick will not draw is held up to 1 and not drawn at 1. Zell's / the targets' positions and flags, the screen
 // flash and the flash words are the engine's / the real tick's. Nothing here writes game state: the module globals, the packet
 // cursors (a private buffer holding the real tick's packets under the replay), the frame arena, the Field_Alloc scratch, the
@@ -624,6 +627,21 @@ namespace heaven215
 		}
 		return true;
 	}
+
+	// held-frame entity (fx_held.h HeldEntity, drawn by the frame gate): Zell's world translation, written by the director
+	static int HeldEntities(ff8fx::HeldEntity *out, int max)
+	{
+		if (!HeldReady() || !g_dir || max < 1) return 0;
+		uint8_t *z = Caster();
+		const int16_t nc = NextCounter();
+		held_entity_init(out[0], z);
+		const int32_t now = W16(z, 0x20);
+		held_entity_direct(out[0], 9, W16(z, 0x1C), W16(z, 0x1C));
+		held_entity_direct(out[0], 10, W16(z, 0x1E), W16(z, 0x1E));
+		if (nc < 0 || nc == 0x4C || nc == 0xB6) held_entity_direct_hold(out[0], 11, now);
+		else held_entity_direct(out[0], 11, now, NextZellZ(nc));
+		return 1;
+	}
 }
 
 	static void register_mag215_held()
@@ -633,5 +651,6 @@ namespace heaven215
 		mark_held(ORIG_RingTask);
 		register_module_held(215, HeldReady, HeldFrame);
 		register_module_camera(215, HeldCamera);
+		register_module_entity(215, HeldEntities);
 	}
 }

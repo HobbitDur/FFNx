@@ -34,9 +34,11 @@
 //   Final ring - scale half way (x / z), the fade half way from tick 4 on (mode switch before: held).
 //   Particles - the five pools as drawn (snapshot before the update), positions / scales half way to the post-update
 //     values of the particles that moved (debris: position, scale; stream: position, scale; burst: x / z, scale;
-//     sparks: y); flipbook frames (life) and the spark frame switch on the real frame; a particle that died on the
+//     sparks: y); the other flipbook frames (life) and the spark frame switch on the real frame; a particle that died on the
 //     tick (its sequence ended, a stream particle below the ground) holds its last picture; particles born on the tick
 //     (random) appear on the real frame.
+//     The debris', streams' and bursts' frames: the in-between frame is drawn (fx_seq_held.h; a glow that shrinks from
+//     frame to frame would swell on held frames).
 // The hit-effect queue tasks (hit sparks / sparkles, 0x5FD810 / 0x5FDAA0) are not drawn here: the frame gate replays
 // the hit-effect queue itself. The caster's and the boss's animations, positions and the caster's tint are drawn by the
 // engine; the camera shake word (0x1D97712, ticks 0x2E..0x32) is the camera's (the gate's held camera).
@@ -336,7 +338,8 @@ namespace renzo161
 			TransformCameraByShadowRotation(p->pos, p->scale, -(p->scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}
-		*(uint32_t *)h = SEQ_DEBRIS;
+		seqframe::Lives debris;
+		for (uint32_t o = 0; o < sizeof(g_pool_c); o += 0x14) debris.add(((const DebrisP *)(g_pool_c + o))->life);
 		for (uint32_t o = 0; o < sizeof(g_pool_c); o += 0x14)
 		{
 			const DebrisP *p = (const DebrisP *)(g_pool_c + o);
@@ -349,11 +352,12 @@ namespace renzo161
 				scale = Lerp16(p->scale, now->scale, num, den);
 				for (int k = 0; k < 3; k++) pos[k] = Lerp16(p->pos[k], now->pos[k], num, den);
 			}
-			*(int16_t *)(h + 4) = p->life;
+			seqframe::SetFrame(h, (const void *)SEQ_DEBRIS, p->life, move && now->life == p->life + 1 && debris.steps(p->life), num, den);
 			TransformCameraByShadowRotation(pos, scale, -(scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}
-		*(uint32_t *)h = SEQ_STREAM;
+		seqframe::Lives stream;
+		for (uint32_t o = 0; o < sizeof(g_pool_d); o += 0x14) stream.add(((const StreamP *)(g_pool_d + o))->life);
 		for (uint32_t o = 0; o < sizeof(g_pool_d); o += 0x14)
 		{
 			const StreamP *p = (const StreamP *)(g_pool_d + o);
@@ -366,11 +370,12 @@ namespace renzo161
 				scale = Lerp16(p->scale, now->scale, num, den);
 				for (int k = 0; k < 3; k++) pos[k] = Lerp16(p->pos[k], now->pos[k], num, den);
 			}
-			*(int16_t *)(h + 4) = p->life;
+			seqframe::SetFrame(h, (const void *)SEQ_STREAM, p->life, move && now->life == p->life + 1 && stream.steps(p->life), num, den);
 			TransformCameraByShadowRotation(pos, scale, -(scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}
-		*(void **)h = EffectSpriteSharedSequence(SHARED_SEQ_BURST);
+		seqframe::Lives burst;
+		for (uint32_t o = 0; o < sizeof(g_pool_e); o += 0x14) burst.add(((const BurstP *)(g_pool_e + o))->life);
 		for (uint32_t o = 0; o < sizeof(g_pool_e); o += 0x14)
 		{
 			const BurstP *p = (const BurstP *)(g_pool_e + o);
@@ -384,7 +389,7 @@ namespace renzo161
 				pos[0] = Lerp16(p->pos[0], now->pos[0], num, den);
 				pos[2] = Lerp16(p->pos[2], now->pos[2], num, den);
 			}
-			*(int16_t *)(h + 4) = p->life;
+			seqframe::SetFrame(h, EffectSpriteSharedSequence(SHARED_SEQ_BURST), p->life, move && now->life == p->life + 1 && burst.steps(p->life), num, den);
 			TransformCameraByShadowRotation(pos, scale, -(scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}

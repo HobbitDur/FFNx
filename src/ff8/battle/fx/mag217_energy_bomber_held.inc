@@ -20,8 +20,9 @@
 //            copy as that tick does: the caster's bone 0x27 on her next pose (pose_midpoint at 1, her real bone matrices
 //            rebuilt after), the throw, the hops). The next point of counter 0x37 is a random hop end (CRT rand, made by
 //            that tick): the ball holds below 1 and is not drawn at 1. The last ball draw (0x42) likewise.
-//   trail    each point half way to the point the next tick draws at that index (the node's trail after this tick's
-//            push); the fade is the index's; a point the next tick adds appears on that tick.
+//   trail    the points the next tick draws (the node's trail after this tick's push), each at its own place: a point is
+//            where the ball was and stays there for 2 ticks. Moved toward the next newer one it left its place on every
+//            held frame and came back on the real one (the copies flickering at 15 Hz on the wide hops).
 //   burst    prim::play_held at the target (fixed); the last draw holds below 1, none at 1.
 //   sparks   (draw THEN update) position half way along the next step (velocity + drag), flipbook frame N (N + 1's at
 //            1); a spark whose task ends with this tick (or dropped by the root's end) holds below 1, none at 1.
@@ -160,16 +161,10 @@ namespace bomber217
 	{
 		const bool nd = r.counter + 1 < 0x43;
 		if (!nd && num == den) return;
-		const int k = nd ? num : 0; // the last picture holds
+		const bool next = nd && num; // the last picture holds
+		const int32_t first = next ? r.main->index : r.index, count = next ? r.main->count : r.count;
 		uint8_t *h = (uint8_t *)FieldAlloc(0x78);
-		for (int32_t i = r.index; i < r.count; i++)
-		{
-			int16_t p[4];
-			memcpy(p, r.trail[i], sizeof(p));
-			if (k && i < r.main->count)
-				for (int j = 0; j < 3; j++) p[j] = lerp16(r.trail[i][j], r.main->trail[i][j], k, den);
-			TrailDraw(h, p, i);
-		}
+		for (int32_t i = first; i < count; i++) TrailDraw(h, next ? r.main->trail[i] : r.trail[i], i);
 		FieldFree(0x78);
 	}
 

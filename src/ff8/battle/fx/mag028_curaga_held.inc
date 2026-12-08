@@ -173,7 +173,7 @@ namespace curaga
 		for (uint32_t node = MEM<uint32_t>(R(Q_FLASH)); node; node = U32(node, 4))
 		{
 			if (!past) { past = node == after; continue; }
-			if (U32(node, 8) == ORIG_Flash && (U8(node, 0x26) & 1) == 0 && U32(node, 0x34) == colour) { found = node; break; }
+			if (OrigOf(U32(node, 8)) == ORIG_Flash && (U8(node, 0x26) & 1) == 0 && U32(node, 0x34) == colour) { found = node; break; }
 		}
 		g_flash[g_nflash++] = { found, colour };
 	}

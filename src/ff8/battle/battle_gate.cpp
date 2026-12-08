@@ -1178,9 +1178,72 @@ static void ff8_bgate_bs_end(uint8_t *slot)
 	ff8_bgate_bs_slot = nullptr;
 }
 
+// --- held frame of a camera cut: the last real frame's picture again ---
+// The cut shows on the next real frame (ff8_bgate_updatecam_hook): until then the camera is the old shot's, but the
+// entities' fields, poses and the effects already go to the new one (a character at its new place or gone for one frame,
+// Curaga's glows). Each entity is drawn as the last real frame drew it: its block up to the matrix and its bones, swapped in
+// around this render only. The effects are drawn at fraction 0 (ff8_bgate_held_num).
+static bool ff8_bgate_cut_hold(); // (with the camera hook)
+static int ff8_bgate_held_num() { return ff8_bgate_cut_hold() ? 0 : ff8_bgate_phase; }
+#define FF8_BGATE_CUT_ENT 0x60                                       // entity bytes: flags, angles, position, colours, matrix
+#define FF8_BGATE_CUT_SKEL (16 + 48 * FF8_BGATE_POSE_BONES)
+struct ff8_bgate_cut_ent_t { uint32_t frame; uint8_t ent[FF8_BGATE_CUT_ENT]; uint8_t *sk[2]; uint32_t nsk[2]; uint8_t bones[2][FF8_BGATE_CUT_SKEL]; };
+static ff8_bgate_cut_ent_t ff8_bgate_cut_ents[FF8_BGATE_ENT_SLOTS], ff8_bgate_cut_live;
+static uint8_t *ff8_bgate_cut_slot = nullptr;
+
+static void ff8_bgate_cut_read(uint8_t *slot, ff8_bgate_cut_ent_t &e)
+{
+	memcpy(e.ent, slot, FF8_BGATE_CUT_ENT);
+	void *hdr[2] = { slot + 0x60, *(void **)(slot + 0x78) }; // the body, the weapon
+	for (int i = 0; i < 2; i++)
+	{
+		uint8_t *sk = hdr[i] ? ff8_bgate_skeleton(hdr[i]) : nullptr;
+		e.sk[i] = sk && sk[0] && sk[0] <= FF8_BGATE_POSE_BONES ? sk : nullptr;
+		e.nsk[i] = e.sk[i] ? 16 + 48 * (uint32_t)sk[0] : 0;
+		if (e.sk[i]) memcpy(e.bones[i], sk, e.nsk[i]);
+	}
+}
+
+static void ff8_bgate_cut_write(uint8_t *slot, const ff8_bgate_cut_ent_t &e)
+{
+	memcpy(slot, e.ent, FF8_BGATE_CUT_ENT);
+	for (int i = 0; i < 2; i++)
+		if (e.sk[i]) memcpy(e.sk[i], e.bones[i], e.nsk[i]);
+}
+
+// true: the entity is drawn as on the last real frame
+static bool ff8_bgate_cut_begin(uint8_t *slot)
+{
+	const int s = ff8_bgate_ent_index(slot);
+	if (s < 0 || ff8_bgate_cut_slot) return false;
+	ff8_bgate_cut_ent_t &e = ff8_bgate_cut_ents[s];
+	if (ff8_bgate_phase == 0)
+	{
+		ff8_bgate_cut_read(slot, e);
+		e.frame = ff8_bgate_frame_no;
+		return false;
+	}
+	if (!ff8_bgate_cut_hold() || e.frame + (uint32_t)ff8_bgate_phase != ff8_bgate_frame_no) return false;
+	ff8_bgate_cut_read(slot, ff8_bgate_cut_live);
+	for (int i = 0; i < 2; i++)
+		if (ff8_bgate_cut_live.sk[i] != e.sk[i] || ff8_bgate_cut_live.nsk[i] != e.nsk[i]) return false; // another model since
+	ff8_bgate_cut_write(slot, e);
+	ff8_bgate_cut_slot = slot;
+	return true;
+}
+
+static bool ff8_bgate_cut_end(uint8_t *slot)
+{
+	if (ff8_bgate_cut_slot != slot) return false;
+	ff8_bgate_cut_write(slot, ff8_bgate_cut_live);
+	ff8_bgate_cut_slot = nullptr;
+	return true;
+}
+
 // around BS_RenderBattleEntity (called by the entity task): held frames only, this render only
 static void ff8_bgate_ent_render_begin(uint8_t *slot)
 {
+	if (ff8_bgate_cut_begin(slot)) return;
 	alignas(4) uint8_t m[0x20];
 	ff8_bgate_bs_begin(slot);
 	if (ff8_bgate_ent_swapped || !ff8_bgate_ent_display(slot, m)) return;
@@ -1192,6 +1255,7 @@ static void ff8_bgate_ent_render_begin(uint8_t *slot)
 
 static void ff8_bgate_ent_render_end(uint8_t *slot)
 {
+	if (ff8_bgate_cut_end(slot)) return;
 	ff8_bgate_bs_end(slot);
 	if (ff8_bgate_ent_swapped != slot) return;
 	memcpy(slot + 0x40, ff8_bgate_ent_live, sizeof(ff8_bgate_ent_live));
@@ -1585,10 +1649,8 @@ static void ff8_bgate_cam_lookahead(ff8_bgate_cam_next_t &nx)
 
 #endif
 
-#if FF8_BGATE_CAM_LOOKAHEAD
 // held frame of a natively ported effect that drives the camera: its exact in-between camera
 static bool ff8_bgate_fx_held_camera(int16_t world[3], int16_t lookat[3]);
-#endif
 
 // Per-frame camera diagnostics during an effect (with ff8_battle_fx_held_check): which path set
 // the camera, the eye before/after the engine's update and the final one, the shake offsets.
@@ -1613,8 +1675,18 @@ static uint32_t ff8_bgate_camdbg_lines = 0;
 // A cut (an eye / look-at component jumping more than 1500 in one tick, as the harness's
 // FXA_LCCUT and the ported effects' own cut rule) keeps C[N-1] for the held frames: the cut
 // shows on the real frame, as in vanilla. If the engine itself moves the camera on a held frame
-// (return snap, blend), its value is kept and the history restarts there.
+// (return snap, blend), its value is kept and the history restarts there. The same when its own
+// player moves it on a real frame (converted data has its own in-between poses), except a cut: the
+// held frame keeps the last pose before it (the effects' geometry is still the old shot's).
+// A cut under 1500 is told by its step: over 300 and more than 300 away from the step before it
+// (a steady fast move is none), unless the effect that writes the camera foresaw a move there
+// (its HeldCamera, asked on the held frame before: the first tick of Different Beat's fall).
+// Taken for motion, a cut was drawn half way between the two shots for one frame.
 #define FF8_BGATE_CAM_CUT 1500
+#define FF8_BGATE_CAM_CUT_STEP 300
+static int32_t ff8_bgate_cam_step[6] = {}; // the camera's last step
+static bool ff8_bgate_cam_foreseen = false; // the effect's own camera code moves on the next tick (no cut)
+static bool ff8_bgate_cam_is_cut = false;  // the last real frame's step is a cut
 struct ff8_bgate_cam_real_t { int32_t w[4]; int16_t fov, roll; bool valid; };
 static ff8_bgate_cam_real_t ff8_bgate_cam_r0 = {}, ff8_bgate_cam_r1 = {}; // r1 = C[N] (last real frame), r0 = C[N-1]
 
@@ -1638,10 +1710,30 @@ static const int ff8_bgate_cam_comp[6] = { 0, 1, 2, 4, 5, 6 }; // s16 indices of
 // real frame either (ff8_bgate_cam_held_moved).
 static bool ff8_bgate_cam_held_moved = false;
 
+static bool ff8_bgate_cut_hold() { return ff8_bgate_phase != 0 && ff8_bgate_cam_is_cut; }
+
+// the step a -> b (camera words) becomes the last one; true: it is a cut
+static bool ff8_bgate_cam_new_step(const int32_t *a, const int32_t *b)
+{
+	bool cut = false;
+	int32_t step[6];
+	for (int i = 0; i < 6; i++)
+	{
+		const int k = ff8_bgate_cam_comp[i];
+		step[i] = (int32_t)((const int16_t *)b)[k] - ((const int16_t *)a)[k];
+		if (abs(step[i]) > FF8_BGATE_CAM_CUT) cut = true;
+		else if (!ff8_bgate_cam_foreseen && abs(step[i]) > FF8_BGATE_CAM_CUT_STEP && abs(step[i] - ff8_bgate_cam_step[i]) > FF8_BGATE_CAM_CUT_STEP) cut = true;
+	}
+	memcpy(ff8_bgate_cam_step, step, sizeof(step));
+	return cut;
+}
+
 int __cdecl ff8_bgate_updatecam_hook()
 {
 	int32_t *g = (int32_t *)0xB8B7F0; // eye SVECTOR, look-at SVECTOR (as 4 dwords)
 	int32_t before[4] = { g[0], g[1], g[2], g[3] };
+	ff8_bgate_cam_real_t last; // before the engine's player
+	ff8_bgate_cam_read(last);
 
 	unreplace_function(ff8_bgate_updatecam_ri);
 	int r = ff8_bgate_updatecam_orig();
@@ -1659,33 +1751,54 @@ int __cdecl ff8_bgate_updatecam_hook()
 		ff8_bgate_cam_read(ff8_bgate_cam_r1);
 		// the camera also moved on the held frame(s) since the last real one: it is played from data
 		// every frame (converted keyframes / camera script) - shown as is, no in-between
-		if (ff8_bgate_cam_held_moved)
+		// (or its player moved it on this frame: the first tick after a still shot), but a cut holds
+		if (memcmp(before, after, sizeof(before)) != 0)
+		{
+			ff8_bgate_cam_is_cut = ff8_bgate_cam_new_step(before, after);
+			ff8_bgate_camdbg.path = "real(data)";
+			ff8_bgate_cam_r0 = ff8_bgate_cam_is_cut ? last : ff8_bgate_cam_r1;
+		}
+		else if (ff8_bgate_cam_held_moved)
 		{
 			ff8_bgate_camdbg.path = "real(data)";
 			ff8_bgate_cam_r0 = ff8_bgate_cam_r1;
-			ff8_bgate_cam_held_moved = false;
+			ff8_bgate_cam_is_cut = false;
+			memset(ff8_bgate_cam_step, 0, sizeof(ff8_bgate_cam_step));
 		}
+		else ff8_bgate_cam_is_cut = ff8_bgate_cam_new_step(ff8_bgate_cam_r0.w, ff8_bgate_cam_r1.w);
+		ff8_bgate_cam_held_moved = false;
+		ff8_bgate_cam_foreseen = false;
 	}
 	else if (memcmp(before, after, sizeof(before)) != 0)
 	{
 		// the engine moved the camera itself on this held frame (data camera, return snap, blend):
 		// that value wins from now on
 		ff8_bgate_camdbg.path = "engine";
+		ff8_bgate_cam_is_cut = false;
+		ff8_bgate_cam_new_step(before, after);
 		ff8_bgate_cam_read(ff8_bgate_cam_r1);
 		ff8_bgate_cam_r0 = ff8_bgate_cam_r1;
 		ff8_bgate_cam_held_moved = true;
 	}
 	else
+	{
 		ff8_bgate_camdbg.path = "held";
+		// the effect's own in-between camera toward the next tick: it holds the current one on its cuts
+		int16_t eye[3], at[3];
+		if (ff8_bgate_phase + 1 == ff8_bgate_n && ff8_bgate_fx_held_camera(eye, at))
+		{
+			const int16_t *w = (const int16_t *)after;
+			for (int k = 0; k < 3; k++)
+				if (eye[k] != w[k] || at[k] != w[4 + k]) ff8_bgate_cam_foreseen = true;
+		}
+	}
 
 	// the view built next (0x500992) and the fov loaded at the loop top are the NEXT frame's
 	const int num = ff8_bgate_phase + 1, den = ff8_bgate_n;
 	if (num >= den || !ff8_bgate_cam_r0.valid || !ff8_bgate_cam_r1.valid) return r;
 	const int16_t *a = (const int16_t *)ff8_bgate_cam_r0.w, *b = (const int16_t *)ff8_bgate_cam_r1.w;
 	int16_t *g16 = (int16_t *)0xB8B7F0;
-	bool cut = false;
-	for (int k : ff8_bgate_cam_comp)
-		if (abs((int32_t)b[k] - a[k]) > FF8_BGATE_CAM_CUT) cut = true;
+	const bool cut = ff8_bgate_cam_is_cut && ff8_bgate_cam_r0.valid;
 	if (cut) ff8_bgate_camdbg.path = ff8_bgate_phase == 0 ? "real(cut)" : "held(cut)";
 	memcpy(ff8_bgate_cam_true, after, sizeof(after));
 	for (int k : ff8_bgate_cam_comp)
@@ -2449,6 +2562,104 @@ static bool ff8_bgate_fx_dump_armed = true; // TEMP diagnostics: dump once per g
 static bool ff8_bgate_fx_skip_held = false; // replay without the tasks redrawn natively
 static uint32_t ff8_bgate_fx_unclaimed_prims = 0; // old-frame prims no native held task claims (not drawn)
 
+// --- hit-effect queue: the primitives shown again follow the held frame's camera ---
+// A primitive of a task without a native held draw is linked again as the last real tick drew it. The entities are drawn with
+// the held frame's camera: when the camera moves fast toward a character, the flames of the limit break aura (0x573800,
+// drawn natively since: fx_aura.cpp), left at their old depth, went behind it on every held frame and it flashed dark. The primitive's points are found back in
+// the view of the real tick from their screen position and depth key (the GTE's SZ: sx = 8 OFX + 8 H x / z), and projected
+// again through this frame's view; its bucket follows its mean depth. Left as drawn: no depth key (screen fades), a point
+// clipped by the projection, not a single triangle / quad.
+struct ff8_bgate_view_t { int16_t m[10]; int32_t t[3]; int32_t ofx, ofy, h; };
+static ff8_bgate_view_t ff8_bgate_eq_view = {}; // the view of the queue's last real tick
+static bool ff8_bgate_eq_view_ok = false;
+static struct { bool on; double a[3][3], b[3], ox0, oy0, h0, ox1, oy1, h1; } ff8_bgate_reproj = {};
+
+static void ff8_bgate_view_read(ff8_bgate_view_t &v)
+{
+	memset(&v, 0, sizeof(v));
+	memcpy(v.m, (const void *)0x1D97778, 9 * sizeof(int16_t));
+	memcpy(v.t, (const void *)(0x1D97778 + 0x14), sizeof(v.t));
+	const int32_t *ctrl = (const int32_t *)0x1CA927C; // GTE control registers: 24 OFX, 25 OFY (16.16), 26 H
+	v.ofx = ctrl[24] >> 16;
+	v.ofy = ctrl[25] >> 16;
+	v.h = ctrl[26] & 0xFFFF;
+}
+
+// held frame: the way from the real tick's view to this frame's
+static void ff8_bgate_reproj_begin()
+{
+	auto &r = ff8_bgate_reproj;
+	r.on = false;
+	if (ff8_bgate_R != &ff8_bgate_rec_eq || !ff8_bgate_eq_view_ok) return;
+	ff8_bgate_view_t now;
+	ff8_bgate_view_read(now);
+	const ff8_bgate_view_t &old = ff8_bgate_eq_view;
+	if (!memcmp(&now, &old, sizeof(now)) || now.h <= 0 || old.h <= 0) return;
+	double m[3][3], n[3][3], inv[3][3];
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+		{
+			m[i][j] = old.m[3 * i + j] / 4096.0;
+			n[i][j] = now.m[3 * i + j] / 4096.0;
+		}
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+		{
+			const int a = (j + 1) % 3, b = (j + 2) % 3, c = (i + 1) % 3, d = (i + 2) % 3;
+			inv[i][j] = m[a][c] * m[b][d] - m[a][d] * m[b][c];
+		}
+	const double det = m[0][0] * inv[0][0] + m[0][1] * inv[1][0] + m[0][2] * inv[2][0];
+	if (det > -0.01 && det < 0.01) return;
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+		{
+			r.a[i][j] = 0;
+			for (int k = 0; k < 3; k++) r.a[i][j] += n[i][k] * inv[k][j] / det;
+		}
+		r.b[i] = now.t[i];
+		for (int j = 0; j < 3; j++) r.b[i] -= r.a[i][j] * old.t[j];
+	}
+	r.ox0 = 8.0 * old.ofx; r.oy0 = 8.0 * old.ofy; r.h0 = old.h;
+	r.ox1 = 8.0 * now.ofx; r.oy1 = 8.0 * now.ofy; r.h1 = now.h;
+	r.on = true;
+}
+
+// pkt (a copy of the primitive e), its depth keys and its bucket moved to this frame's view
+static void ff8_bgate_reproj_prim(uint32_t *pkt, const ff8_bgate_fx_prim &e, int32_t k[4], uint32_t &bucket)
+{
+	memcpy(k, e.k, sizeof(e.k));
+	bucket = e.bucket;
+	const auto &r = ff8_bgate_reproj;
+	if (!r.on || (e.msk & 1)) return;
+	static ff8_bgate_pkt_info pi;
+	if (!ff8_bgate_pkt_parse(pkt, e.words, pi) || (pi.nxy != 3 && pi.nxy != 4)) return;
+	int32_t nk[4] = { e.k[0], e.k[1], e.k[2], e.k[3] };
+	uint32_t xy[4];
+	double z0 = 0, z1 = 0;
+	for (int v = 0; v < pi.nxy; v++)
+	{
+		const int16_t sx = (int16_t)(pkt[pi.xy[v]] & 0xFFFF), sy = (int16_t)(pkt[pi.xy[v]] >> 16);
+		const double z = e.k[v];
+		if (z <= r.h0 / 2 || z >= 0xFFFF || sx <= -8192 || sx >= 8184 || sy <= -8192 || sy >= 8184) return;
+		const double p[3] = { (sx - r.ox0) * z / (8 * r.h0), (sy - r.oy0) * z / (8 * r.h0), z };
+		double q[3];
+		for (int i = 0; i < 3; i++) q[i] = r.a[i][0] * p[0] + r.a[i][1] * p[1] + r.a[i][2] * p[2] + r.b[i];
+		if (q[2] <= r.h1 / 2 || q[2] >= 0xFFFF) return;
+		const double x = r.ox1 + 8 * r.h1 * q[0] / q[2], y = r.oy1 + 8 * r.h1 * q[1] / q[2];
+		if (x <= -8192 || x >= 8184 || y <= -8192 || y >= 8184) return;
+		xy[v] = (uint32_t)(uint16_t)(int16_t)floor(x + 0.5) | (uint32_t)(uint16_t)(int16_t)floor(y + 0.5) << 16;
+		nk[v] = (int32_t)(q[2] + 0.5);
+		z0 += z;
+		z1 += q[2];
+	}
+	for (int v = 0; v < pi.nxy; v++) pkt[pi.xy[v]] = xy[v];
+	memcpy(k, nk, sizeof(nk));
+	// the battle OT's index is the mean depth >> its shift (index 0 = the effects' first bucket, RenderOT + 0x44)
+	const int b = (int)(e.bucket * z1 / z0 + 0.5);
+	bucket = (uint32_t)(b >= FF8_BGATE_OT_BUCKETS ? FF8_BGATE_OT_BUCKETS - 1 : b);
+}
+
 static void ff8_bgate_fx_replay_unsafe()
 {
 	const ff8_bgate_fx_snap &cur = ff8_bgate_fx_snaps[ff8_bgate_fx_cur];
@@ -2472,6 +2683,7 @@ static void ff8_bgate_fx_replay_unsafe()
 	// primitive touching the position, paired or not - so triangles sharing a corner always
 	// move that corner identically and meshes never crack open along their edges (per-primitive
 	// decisions left gaps wherever a neighbour was rejected: Leviathan showed its triangles).
+	ff8_bgate_reproj_begin();
 	ff8_bgate_weld_gen++;
 	// TEMP diagnostics: per-primitive dump (Eden 206 screen collapse, ticks 61..64)
 	bool dump = ff8_bgate_R == &ff8_bgate_rec_fx && *(int *)0x1D99A68 + 1 == 206 && false && ff8_bgate_fx_dump_armed;
@@ -2668,10 +2880,13 @@ static void ff8_bgate_fx_replay_unsafe()
 		if (FF8_BGATE_EXEC_CUR - FF8_BGATE_EXEC_START >= FF8_BGATE_EXEC_LIMIT)
 			break; // draw list full - same limit the engine applies
 		ff8_bgate_exec_node *node = (ff8_bgate_exec_node *)FF8_BGATE_EXEC_CUR;
-		uint32_t *bucket = (uint32_t *)cur_ot + e.bucket;
+		int32_t keys[4];
+		uint32_t bkt;
+		ff8_bgate_reproj_prim(dst, e, keys, bkt); // (the hit-effect queue's only)
+		uint32_t *bucket = (uint32_t *)cur_ot + bkt;
 		uint32_t old_head = *bucket;
 		node->pkt = dst;
-		memcpy(node->k, e.k, sizeof(node->k));
+		memcpy(node->k, keys, sizeof(node->k));
 		node->msk = e.msk;
 		node->link_hi = (uint8_t)(old_head >> 24);
 		*bucket = (uint32_t)node;
@@ -4372,6 +4587,7 @@ static void ff8_bgate_eq_held_unsafe()
 	memset(task_state, 0, cur.ntasks > 0 ? (size_t)cur.ntasks : 0);
 	static ff8_bgate_pkt_info xi;
 	const uint32_t cur_ot = FF8_BGATE_CUR_OT();
+	ff8_bgate_reproj_begin(); // (before the native draws change the projection registers)
 	uint32_t out_used = 0;
 	for (int i = 0; i < cur.n; i++)
 	{
@@ -4386,7 +4602,7 @@ static void ff8_bgate_eq_held_unsafe()
 			{
 				if (task_state[t] == 0)
 				{
-					const bool ok = ff8fx::eq_held_draw(cur.tasks[t].func, cur.tasks[t].node, ff8_bgate_phase, ff8_bgate_n);
+					const bool ok = ff8fx::eq_held_draw(cur.tasks[t].func, cur.tasks[t].node, ff8_bgate_held_num(), ff8_bgate_n);
 					task_state[t] = ok ? 1 : 2;
 					if (ok) ff8_bgate_eq_native_draws++;
 					else ff8_bgate_eq_fallback_draws++;
@@ -4402,10 +4618,13 @@ static void ff8_bgate_eq_held_unsafe()
 		memcpy(dst, src, e.words * 4);
 		out_used += e.words;
 		ff8_bgate_exec_node *node = (ff8_bgate_exec_node *)FF8_BGATE_EXEC_CUR;
-		uint32_t *bucket = (uint32_t *)cur_ot + e.bucket;
+		int32_t keys[4];
+		uint32_t bkt;
+		ff8_bgate_reproj_prim(dst, e, keys, bkt);
+		uint32_t *bucket = (uint32_t *)cur_ot + bkt;
 		const uint32_t old_head = *bucket;
 		node->pkt = dst;
-		memcpy(node->k, e.k, sizeof(node->k));
+		memcpy(node->k, keys, sizeof(node->k));
 		node->msk = e.msk;
 		node->link_hi = (uint8_t)(old_head >> 24);
 		*bucket = (uint32_t)node;
@@ -4474,6 +4693,11 @@ static int ff8_bgate_gate_tick(void *ctx, int (__cdecl *orig)(void *), int held_
 		// created between these two cursor reads (see the recording note above)
 		ff8_bgate_tail_drop(ff8_bgate_R);
 		ff8_bgate_etq_fn_depth = 0;
+		if (ff8_bgate_R == &ff8_bgate_rec_eq)
+		{
+			ff8_bgate_view_read(ff8_bgate_eq_view);
+			ff8_bgate_eq_view_ok = true;
+		}
 		ff8_bgate_fx_rec_begin = FF8_BGATE_EXEC_CUR;
 		ff8_bgate_fx_rec_ot = FF8_BGATE_CUR_OT();
 		if (ff8_bgate_R == &ff8_bgate_rec_fx)
@@ -4650,7 +4874,7 @@ static int ff8_bgate_gate_tick(void *ctx, int (__cdecl *orig)(void *), int held_
 			memcpy(t_ed0, (void *)0x21DFED0, sizeof(t_ed0));
 			ff8_bgate_hc_before(ff8_bgate_la_cur);
 			const uint32_t held_h0 = FF8_BGATE_EXEC_CUR;
-			__try { ff8fx::held_draw(eid, ff8_bgate_phase, ff8_bgate_n); }
+			__try { ff8fx::held_draw(eid, ff8_bgate_held_num(), ff8_bgate_n); }
 			__except (ff8_bgate_gfc_fault_filter(GetExceptionInformation()))
 			{
 				ffnx_info("30fps held: effect %d native held draw FAULT %08X at %08X\n", eid, ff8_bgate_gfc_fault_code, ff8_bgate_gfc_fault_addr);
@@ -5098,6 +5322,19 @@ DWORD __cdecl ff8_bgate_ttexrestore_hook(uint8_t *n) { return ff8_bgate_phase ? 
 // win sequence waits on before the poses and the victory camera). Real frames only = one state per vanilla tick.
 FF8_BGATE_TASK_HOOK(tfanfare, 0x501A70)
 DWORD __cdecl ff8_bgate_tfanfare_hook(uint8_t *n) { return ff8_bgate_phase ? 0 : ff8_bgate_tfanfare_call(n); }
+// Sequence start on a multi-part chain (AnimSeq_StartSeqOnWholeChain_Task 0x505C70, queued by QueueChainTransformation
+// 0x505C00 when the entity is linked: Adel + Rinoa, Ultimecia's final form...): the start waits for the next AnimSeq queue,
+// which a frame runs BEFORE its effect tick and its entity VMs. The Renzokuken against Adel (339) and Ultimecia (340) count
+// on it: the start is queued on tick 1, the boss's animation set is bound on tick 2, so the sequence begins in the bound
+// set. Started on the held frame between them, the VM played the model's own animation and the bind then changed the data
+// under the delta reader (random bone turns, the root thrown away: the model burst and vanished). Queued outside the VM:
+// real frames only. Queued by a VM: the next data tick, as the VM itself.
+FF8_BGATE_TASK_HOOK(tchain, 0x505C70)
+DWORD __cdecl ff8_bgate_tchain_hook(uint8_t *n)
+{
+	FF8_BGATE_VMTASK_TICK(tchain, n)
+	return ff8_bgate_phase ? 0 : ff8_bgate_tchain_call(n);
+}
 
 // Code timers that DRAW on every call: on a held frame they draw again without advancing (skipping them would
 // make the picture vanish every other frame). Their durations are hardcoded or come from code (none from
@@ -5828,8 +6065,12 @@ static void ff8_bgate_battle_reset()
 	ff8_bgate_bs_slot = nullptr;
 	ff8_bgate_ent_last_ok = ff8_bgate_ent_prev_ok = ff8_bgate_ent_real_ok = false;
 	ff8_bgate_ent_swapped = nullptr;
+	ff8_bgate_cut_slot = nullptr;
+	ff8_bgate_eq_view_ok = false;
 	for (ff8_bgate_vis_t &v : ff8_bgate_vis) v = {};
 	ff8_bgate_cam_r0.valid = ff8_bgate_cam_r1.valid = false;
+	memset(ff8_bgate_cam_step, 0, sizeof(ff8_bgate_cam_step));
+	ff8_bgate_cam_is_cut = ff8_bgate_cam_foreseen = false;
 	memset(ff8_bgate_shake_prev, 0, sizeof(ff8_bgate_shake_prev));
 	ff8_bgate_cam_nudged = false;
 	ff8_bgate_inside_queue_anim = false;
@@ -6063,6 +6304,7 @@ void ff8_bgate_install_hooks()
 	ff8_bgate_tstep_ri = replace_function(0x50F830, (void *)ff8_bgate_tstep_hook);
 	ff8_bgate_ttexrestore_ri = replace_function(0x508660, (void *)ff8_bgate_ttexrestore_hook);
 	ff8_bgate_tfanfare_ri = replace_function(0x501A70, (void *)ff8_bgate_tfanfare_hook);
+	ff8_bgate_tchain_ri = replace_function(0x505C70, (void *)ff8_bgate_tchain_hook);
 	// battle text box duration and the screen fades: draw every frame, advance on real frames only
 	ff8_bgate_ttext_ri = replace_function(0x506F70, (void *)ff8_bgate_ttext_hook);
 	ff8_bgate_tfadeblack_ri = replace_function(0x501D10, (void *)ff8_bgate_tfadeblack_hook);

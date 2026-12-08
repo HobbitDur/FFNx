@@ -26,6 +26,7 @@
 
 #pragma once
 #include "fx_held.h"
+#include "fx_seq_held.h"
 
 namespace ff8fx
 {

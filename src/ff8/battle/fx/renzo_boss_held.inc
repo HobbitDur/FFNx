@@ -25,7 +25,8 @@
 //     was draw-only, or when the next tick would draw nothing.
 //   Slash - scale and the 16 streak offsets half way; the fade half way from tick 2 on (mode switch before: held).
 //   Particles - the three pools as drawn, positions / scales half way to the post-update values of the particles that
-//     moved; flipbook frames and the spark frame switch on the real frame; a particle that died holds its last picture.
+//     moved; the other flipbook frames and the spark frame switch on the real frame; a particle that died holds its last picture.
+//     The debris' frames shrink one glow: the in-between frame is drawn (fx_seq_held.h), or it swells on held frames.
 //   Slot models (SLOTMODELS of the module, RENZO_HAS_SLOTMODELS) - scales half way (sep_y: the y scale, x / z fixed), the
 //     fade half way from its first fading tick (mode switch before: held); the record (point, direction) as drawn.
 //   Node models (NODEMODELS, RENZO_HAS_NODEMODELS) - scale half way, the fade half way from its first fading tick (mode
@@ -290,7 +291,8 @@
 			TransformCameraByShadowRotation(p->pos, p->scale, -(p->scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}
-		*(uint32_t *)h = SEQ_DEBRIS;
+		seqframe::Lives debris;
+		for (uint32_t o = 0; o < sizeof(g_pool_c); o += 0x14) debris.add(((const DebrisP *)(g_pool_c + o))->life);
 		for (uint32_t o = 0; o < sizeof(g_pool_c); o += 0x14)
 		{
 			const DebrisP *p = (const DebrisP *)(g_pool_c + o);
@@ -303,7 +305,7 @@
 				scale = Lerp16(p->scale, now->scale, num, den);
 				for (int k = 0; k < 3; k++) pos[k] = Lerp16(p->pos[k], now->pos[k], num, den);
 			}
-			*(int16_t *)(h + 4) = p->life;
+			seqframe::SetFrame(h, (const void *)SEQ_DEBRIS, p->life, move && now->life == p->life + 1 && debris.steps(p->life), num, den);
 			TransformCameraByShadowRotation(pos, scale, -(scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}

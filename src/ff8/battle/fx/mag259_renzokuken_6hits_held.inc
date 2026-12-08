@@ -34,8 +34,9 @@
 //   Closing flash (FinalTask) - scale half way, the fade half way from tick 4 on (mode switch before: held); drawn
 //     through the caster's matrix as it is on the held frame (the gate's in-between of a moving caster).
 //   Particles - the three pools as drawn (snapshot before the update), positions / scales half way to the post-update
-//     values of the particles that moved; flipbook frames (life) and the spark frame switch on the real frame; a
+//     values of the particles that moved; the other flipbook frames (life) and the spark frame switch on the real frame; a
 //     particle that died on the tick holds its last picture.
+//     The debris' frames shrink one glow: the in-between frame is drawn (fx_seq_held.h), or it swells on held frames.
 // The hit-effect queue tasks (hit sparks / sparkles, 0x5A70A0 / 0x5A7330) are not drawn here: the frame gate replays
 // the hit-effect queue itself. The caster's animation, position and tint are drawn by the engine.
 // Nothing here writes game state: the gate puts back the GTE registers and the scratch; the weapon's bone matrices
@@ -307,7 +308,8 @@ namespace renzo259
 			TransformCameraByShadowRotation(p->pos, p->scale, -(p->scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}
-		*(uint32_t *)h = SEQ_DEBRIS;
+		seqframe::Lives debris;
+		for (uint32_t o = 0; o < sizeof(g_pool_c); o += 0x14) debris.add(((const DebrisP *)(g_pool_c + o))->life);
 		for (uint32_t o = 0; o < sizeof(g_pool_c); o += 0x14)
 		{
 			const DebrisP *p = (const DebrisP *)(g_pool_c + o);
@@ -320,7 +322,7 @@ namespace renzo259
 				scale = Lerp16(p->scale, now->scale, num, den);
 				for (int k = 0; k < 3; k++) pos[k] = Lerp16(p->pos[k], now->pos[k], num, den);
 			}
-			*(int16_t *)(h + 4) = p->life;
+			seqframe::SetFrame(h, (const void *)SEQ_DEBRIS, p->life, move && now->life == p->life + 1 && debris.steps(p->life), num, den);
 			TransformCameraByShadowRotation(pos, scale, -(scale >> 4));
 			PacketCursor() = InitEffectSequenceFromData(h, RenderOT(), 2, PacketCursor());
 		}

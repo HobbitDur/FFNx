@@ -151,6 +151,7 @@ namespace ff8fx
 		register_fx_glint();
 		register_fx_cast();
 		register_fx_sprite();
+		FX_HELD(register_fx_aura();) // 30 fps layer only
 		register_mag035_life();
 		register_mag027_fulllife();
 		register_mag028_curaga();

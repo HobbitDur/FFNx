@@ -120,6 +120,10 @@ namespace cura
 		return &r;
 	}
 
+	// the original task a node runs: a Fujin program's nodes (Cronos's Cura) hold its own task or a thunk of the port. Compared as
+	// they are, its ring players were taken for aura players: no spin on the held frames, every ray straight up
+	static uint32_t TaskOf(uint32_t node) { return OrigOf(U32(node, 8)); }
+
 	// a_743C20's end test: the next frame passes the last one
 	static bool EndsNext(uint32_t node) { return (int16_t)(U16(node, 0x50) + 1) > S16(node, 0x52); }
 
@@ -130,7 +134,7 @@ namespace cura
 		next[1] = S16(node, 0x1E);
 		next[2] = S16(node, 0x20);
 		const int32_t s = S8(node, 0x29);
-		switch (U32(node, 8))
+		switch (TaskOf(node))
 		{
 		case ORIG_Swirl:
 		{
@@ -206,7 +210,7 @@ namespace cura
 		Rec *r = NewRec(REC_PLAY, node);
 		if (!r) return;
 		memcpy(r->frame, (const void *)frame, FR_SIZE);
-		r->layout_n = U32(node, 8) == ORIG_Ring ? 0x34 : 0x64;
+		r->layout_n = TaskOf(node) == ORIG_Ring ? 0x34 : 0x64;
 		g_play = r;
 	}
 
@@ -307,7 +311,7 @@ namespace cura
 		const uint32_t f = P(fr), n = P(r.copy), m = f + FR_MATRIX;
 		// the V scroll (0x88B200) rewrote the model on the real tick: the replay draws it as it is
 		U32(f, FR_FLAGS) &= ~0x20000000u;
-		if (U32(n, 8) == ORIG_Ring)
+		if (TaskOf(n) == ORIG_Ring)
 		{
 			int16_t ang[4] = { S16(n, 0x50), S16(n, 0x52), S16(n, 0x54), 0 };
 			if (r.moves)
@@ -324,7 +328,7 @@ namespace cura
 		if (na)
 		{
 			// the next tick's position: the emitter's midpoint (ring) / anchor (aura) there
-			const uint32_t src = P(na->next) + (U32(n, 8) == ORIG_Ring ? 0x38 : 0x30);
+			const uint32_t src = P(na->next) + (TaskOf(n) == ORIG_Ring ? 0x38 : 0x30);
 			for (int k = 0; k < 3; k++) pos[k] = magc::lerp16(pos[k], S16(src, 2 * k), num, den);
 		}
 		S32(m, 0x14) = pos[0];
