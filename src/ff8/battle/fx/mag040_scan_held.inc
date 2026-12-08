@@ -315,7 +315,7 @@ namespace scan040
 		if ((uint32_t)n.h.hdr.func == ORIG_AltScanner)
 		{
 			if (n.h.phase != 3) return false; // the text was closed: the camera stops
-			const uint8_t *info = (const uint8_t *)(INFO_TABLE + (int32_t)EntityClass((int16_t)(uint16_t)n.h.slot) * 16);
+			const uint8_t *info = InfoRecord(InfoRow((int16_t)(uint16_t)n.h.slot));
 			if (info[0xE] == 1) c.yaw = (int16_t)((c.yaw + 0x40) & 0xFFF);
 			if (F<int16_t>(info, 4) < (int16_t)0xFE80)
 			{

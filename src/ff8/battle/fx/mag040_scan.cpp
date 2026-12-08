@@ -250,7 +250,6 @@ namespace scan040
 	static const ScanParams GAME = { 0x15D0B3C, { 0x100, 0x2AA, 0x200, 0x240 }, { 0x1E, 0x400 }, { 8, 0x80 }, { 0x15D07D4, 0x15D0AF8 }, { 0x15CE93C, 0x15CE9B8, 0x15CDDEC, 0x15CE1D4, 0x15CF37C, 0x15CF5B4, 0x15CF614, 0x15CEA34, 0x15CF674 }, { TEXTURE_NAME }, { 0x15CFAB4, 0x15CFC3C, 0x15CFDC4, 0x15D02CC } };
 	static ScanParams live = GAME;
 	static const ScanParams &P() { return live; }
-	static const uint32_t INFO_TABLE = 0x15D0B40;   // 16 bytes per entity class
 	static const uint32_t RETICLE_PATH = 0x15D1898; // (x, y) per tick, 0x7FFF ends
 
 	// ------------------------------------------------------------------
@@ -289,7 +288,10 @@ namespace scan040
 	inline void TextLayer49FBC0(int32_t layer, int32_t a) { fn<void (__cdecl *)(int32_t, int32_t)>(0x49FBC0)(layer, a); }
 	inline uint8_t ScanTextLines(uint32_t slot) { return (uint8_t)fn<uint32_t (__cdecl *)(uint32_t)>(0xB68390)(slot); }   // manageScanText_Dup
 	inline const void *ScanTextLine(uint32_t slot, uint32_t line) { return fn<const void *(__cdecl *)(uint32_t, uint32_t)>(0xB68810)(slot, line); } // ScanText_GetLine_Dup
-	inline const void *ScanTextInfo(uint32_t slot) { return fn<const void *(__cdecl *)(uint32_t)>(0xB687C0)(slot); }
+	// the function a call instruction of the exe leads to now: FFNx redirects some calls of this effect to its own
+	// functions (battle_scans.msd, battle_scan_cameras.bin), which this port must use too
+	static inline uint32_t CallTarget(uint32_t at, uint32_t vanilla) { return var<uint8_t>(at) == 0xE8 ? at + 5 + var<uint32_t>(at + 1) : vanilla; }
+	inline const void *ScanTextInfo(uint32_t slot) { return fn<const void *(__cdecl *)(uint32_t)>(CallTarget(0x84F958, 0xB687C0))(slot); }
 	inline const void *CharacterName(uint32_t slot) { return fn<const void *(__cdecl *)(uint32_t)>(0x47EAF0)(slot); }
 	inline const void *MonsterName(uint32_t slot) { return fn<const void *(__cdecl *)(uint32_t)>(0x495100)(slot); }
 
@@ -322,12 +324,21 @@ namespace scan040
 		return t;
 	}
 
+	// sub_84EAF0's row and table: FFNx redirects the call at 0x84EAFA and the table operand at 0x84EB13, to give the
+	// monsters c0m144 and up rows of their own
+	static int16_t InfoRow(int16_t slot)
+	{
+		const uint32_t target = CallTarget(0x84EAFA, 0x84D410);
+		return target == 0x84D410 ? EntityClass(slot) : (int16_t)fn<int32_t (__cdecl *)(int32_t)>(target)(slot);
+	}
+	static const uint8_t *InfoRecord(int16_t row) { return (const uint8_t *)(var<uint32_t>(0x84EB13) + (int32_t)row * 16); }
+
 	// sub_84EAF0: the target's info record (class into the camera state)
 	static const uint8_t *InfoOf(const FxNode *n)
 	{
-		const int16_t c = EntityClass((int16_t)(uint16_t)n->slot);
+		const int16_t c = InfoRow((int16_t)(uint16_t)n->slot);
 		Cam().cls = c;
-		return (const uint8_t *)(INFO_TABLE + (int32_t)c * 16);
+		return InfoRecord(c);
 	}
 
 	// MAG_040_sub_84D320: the main entity, and which entities are scanned (the target and its parts)

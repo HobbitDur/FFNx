@@ -246,7 +246,6 @@ namespace scan068
 	static const ScanParams GAME = { 0x1594994, { 0x100, 0x2AA, 0x200, 0x240 }, { 0x1E, 0x400 }, { 0x159462C, 0x1594950 }, { 0x1592794, 0x1592810, 0x1591C44, 0x159202C, 0x159346C, 0x15934CC }, { TEXTURE_NAME }, { 0x159390C, 0x1593A94, 0x1593C1C, 0x1594124 } };
 	static ScanParams live = GAME;
 	static const ScanParams &P() { return live; }
-	static const uint32_t INFO_TABLE = 0x1594998;   // 16 bytes per entity class
 	static const uint32_t RETICLE_PATH = 0x15956F0; // (x, y) per tick, 0x7FFF ends
 
 	// ------------------------------------------------------------------
@@ -312,12 +311,21 @@ namespace scan068
 		return t;
 	}
 
+	// sub_7DDC30's row and table: FFNx redirects the call at 0x7DDC3A and the table operand at 0x7DDC53, to give the
+	// monsters c0m144 and up rows of their own
+	static int16_t InfoRow(int16_t slot)
+	{
+		const uint32_t target = var<uint8_t>(0x7DDC3A) == 0xE8 ? 0x7DDC3A + 5 + var<uint32_t>(0x7DDC3B) : 0x7DC560;
+		return target == 0x7DC560 ? EntityClass(slot) : (int16_t)fn<int32_t (__cdecl *)(int32_t)>(target)(slot);
+	}
+	static const uint8_t *InfoRecord(int16_t row) { return (const uint8_t *)(var<uint32_t>(0x7DDC53) + (int32_t)row * 16); }
+
 	// sub_7DDC30: the target's info record (class into the camera state)
 	static const uint8_t *InfoOf(const FxNode *n)
 	{
-		const int16_t c = EntityClass((int16_t)(uint16_t)n->slot);
+		const int16_t c = InfoRow((int16_t)(uint16_t)n->slot);
 		Cam().cls = c;
-		return (const uint8_t *)(INFO_TABLE + (int32_t)c * 16);
+		return InfoRecord(c);
 	}
 
 	// MAG_068_sub_7DC470: the main entity, and which entities are scanned (the target and its parts)
