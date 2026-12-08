@@ -396,7 +396,7 @@ namespace pulsar260
 		if (!HeldReady()) return;
 		// a held frame larger than the private buffers is not drawn (never seen)
 		if (g_packets && PacketCursor() - g_packets > sizeof(g_held_packets)) return;
-		if (g_frame && FrameArena() - g_frame > sizeof(g_held_frame)) return;
+		if (g_frame && (int32_t)(FrameArena() - g_frame) > (int32_t)sizeof(g_held_frame)) return; // (below it when the tick drew a screen fade first)
 		HeldScope scope(PacketCursor(), g_held_packets, sizeof(g_held_packets), g_packets);
 		const uint32_t arena = FrameArena();
 		// the private frame arena starts as the real one from where the tick's draws started, so the bytes a packet

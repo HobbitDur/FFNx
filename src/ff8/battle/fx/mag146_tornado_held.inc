@@ -316,7 +316,7 @@ namespace tornado146
 		if (g_nrec == 0) return;
 		// a held frame larger than the private buffers is not drawn (never seen)
 		if (PacketCursor() - g_packets > sizeof(g_held_packets) / 2) return;
-		if (g_arena && FrameArena() - g_arena > sizeof(g_held_arena) / 2) return;
+		if (g_arena && (int32_t)(FrameArena() - g_arena) > (int32_t)(sizeof(g_held_arena) / 2)) return; // (below it when the tick drew a screen fade first)
 		HeldScope scope(PacketCursor(), g_held_packets, sizeof(g_held_packets), g_packets);
 		uint32_t arena = FrameArena();
 		if (g_arena && arena > g_arena) memcpy(g_held_arena, (const void *)g_arena, arena - g_arena);

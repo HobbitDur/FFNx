@@ -299,7 +299,7 @@ namespace holy175
 	{
 		// a held frame larger than the private buffers is not drawn (never seen: the stage capture
 		// and the motes use under 16 KB of the frame arena, the module arena is 48 KB)
-		if (FrameArena() - g_arena > sizeof(g_held_arena) / 2 || PacketCursor() - g_packets > sizeof(g_held_packets) / 2) return;
+		if ((int32_t)(FrameArena() - g_arena) > (int32_t)(sizeof(g_held_arena) / 2) || PacketCursor() - g_packets > sizeof(g_held_packets) / 2) return;
 		HeldScope scope(g_have_shatter);
 		g_in_held = true;
 		g_hnum = num;
