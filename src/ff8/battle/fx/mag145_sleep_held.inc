@@ -24,13 +24,13 @@
 //   Main visual  - radius and height toward the next step (until tick 0x12), spin and orbit angle
 //                  along their steps: the bubble is recomputed on its circle; the fade-in at
 //                  tick + num / den (ramp); the ground copy follows (its fade from the height);
-//                  every trail ghost from its entry toward the next newer one (the newest toward
-//                  the bubble's position as drawn), spin angle included. The tinted target model
+//                  the trail ghosts are the next tick's, each held at its own place (the newest
+//                  where the bubble was drawn), its spin angle included. The tinted target model
 //                  at its in-between pose (pose_midpoint), around the in-between bubble, depth
 //                  cued by the in-between fade; its shadow is redrawn as it is.
 //   Bubbles      - position along the velocity (the bounce clamp to the ground included; the
 //                  random new speed / turn of a bounce are the next tick's), fade-out ramp at
-//                  tick + num / den; trail ghosts toward the next newer entry, their angle holds.
+//                  tick + num / den; trail ghosts as the main visual's.
 //   Particles    - position along the velocity, size toward the next shrink step; the flipbook
 //                  frame holds.
 //   Zzz sprites  - fixed place, flipbook: hold.
@@ -223,19 +223,17 @@ namespace sleep145
 		}
 	};
 
-	// the trail at the held frame: each ghost drawn (slot s) moved toward the next newer entry,
-	// the one the next tick's ghost of the same rank draws (slot s + 1 of the updated trail)
-	static void HeldTrail(const Rec &r, int32_t c, bool angles, Trail *t)
+	// the trail at the held frame: the ghosts the next tick draws, each at its own place. A ghost is a
+	// past position that stays there and fades over 3 ticks; moved toward the next newer one it left
+	// its place on every held frame and came back on the real one (the star flickering at 15 Hz where
+	// its steps are wide). The draw walks back from slot (c - 1) % 3 and the next tick's from c % 3, so
+	// slot s shows entry s + 1 of the updated trail; at c = 0 the draw starts from slot 0 as the next
+	// tick's does, and the entry it shows is the one the tick just stored.
+	static void HeldTrail(const Rec &r, int32_t c, Trail *t)
 	{
 		memcpy(t, r.trail, sizeof(r.trail));
-		if (!g_hden || c < 1 || !r.live) return;
-		for (int s = 0; s < 3; s++)
-		{
-			const Trail &b = r.live[(s + 1) % 3];
-			if (!t[s].used || !b.used) continue;
-			for (int k = 0; k < 3; k++) t[s].pos[k] = lerp16(t[s].pos[k], b.pos[k], g_hnum, g_hden);
-			if (angles) t[s].angle = lerp16(t[s].angle, b.angle, g_hnum, g_hden);
-		}
+		if (!g_hden || !r.live) return;
+		for (int s = 0; s < 3; s++) t[s] = r.live[c < 1 ? s : (s + 1) % 3];
 	}
 
 	static void HeldFrame(int num, int den)
@@ -284,7 +282,7 @@ namespace sleep145
 					for (int k = 0; k < 3; k++) m.pos[k] = lerp16(a.pos[k], b[k], num, den);
 				}
 				Trail t[3];
-				HeldTrail(r, a.counter, false, t);
+				HeldTrail(r, a.counter, t);
 				int16_t drawn[3];
 				BubbleDraw(&m, t, drawn);
 				break;
@@ -305,7 +303,7 @@ namespace sleep145
 					m.orbit = lerp16(a.orbit, (int16_t)(a.orbit + a.orbit_v), num, den);
 				}
 				Trail t[3];
-				HeldTrail(r, a.counter, true, t);
+				HeldTrail(r, a.counter, t);
 				MainFrame f;
 				MainDraw(&m, t, &f);
 				break;
