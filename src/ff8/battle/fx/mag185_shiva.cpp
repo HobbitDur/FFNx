@@ -294,8 +294,8 @@ namespace s185
 		Node24 *n = (Node24 *)tn;
 		// 30 fps layer: see mag185_shiva_held.inc
 		FX_HELD(held_note_master();)
-		if (*(uint8_t *)&n->c & 1) Arena() = MB() + 0x10000;
-		else Arena() = MB() + 0x18000;
+		if (*(uint8_t *)&n->c & 1) Arena() = MB() + own::Offset(0x5C7F61); // 0x10000
+		else Arena() = MB() + own::Offset(0x5C7F74);                  // 0x18000
 		int left = ExecuteTaskQueue(&SubQueue());
 		n->c++;
 		return left ? 0 : TASK_END;
@@ -318,12 +318,12 @@ namespace s185
 	{
 		const uint32_t mb = (uint32_t)layouts::MagicBuffer();
 		var<uint32_t>(own::R(0x22BD0B4)) = mb;
-		var<uint32_t>(0xD324A0) = mb + 0x2C000;
-		var<uint32_t>(0xD324A4) = mb + 0x2D000;
-		var<uint32_t>(0xD324AC) = mb + 0x30800;
-		var<uint32_t>(0xD3249C) = mb + 0x33000;
-		var<uint32_t>(0xD324B0) = mb + 0x33000;
-		var<uint32_t>(0xD324A8) = mb + 0x2E000;
+		var<uint32_t>(0xD324A0) = mb + own::Offset(0x5C0D5B); // 0x2C000
+		var<uint32_t>(0xD324A4) = mb + own::Offset(0x5C0D6C); // 0x2D000
+		var<uint32_t>(0xD324AC) = mb + own::Offset(0x5C0D83); // 0x30800
+		var<uint32_t>(0xD3249C) = mb + own::Offset(0x5C0D78); // 0x33000
+		var<uint32_t>(0xD324B0) = mb + own::Offset(0x5C0D78); // 0x33000
+		var<uint32_t>(0xD324A8) = mb + own::Offset(0x5C0D7E); // 0x2E000
 		const uint8_t *action = *(uint8_t **)(ctx + 4);
 		const int32_t target = (*(uint8_t **)(action + 8))[0];
 		var<uint8_t *>(own::R(0x22BCFB8)) = ctx;
@@ -381,12 +381,12 @@ namespace s185
 			{
 				BdPlaySE(fxp::sound(P().sounds.start, 0xD32488), 0, 0x80);
 				LinkTask(ORIG_RingTimerTask);
-				CharacterLoad(0x21F, MB() + 0x10000);
+				CharacterLoad(0x21F, MB() + own::Offset(0x5C0FF4)); // 0x10000
 			}
 			else if (c == 15)
 			{
 				if (LoadState() < 0) return 0;
-				QueueTIMUpload(MB() + 0x10000);
+				QueueTIMUpload(MB() + own::Offset(0x5C1025)); // 0x10000
 				CharacterLoad(0x220, MB());
 			}
 			else if (c == 19) LinkTask(ORIG_PuffTask);
@@ -447,13 +447,13 @@ namespace s185
 					if (e == 0)
 					{
 						BdPlaySE(fxp::sound(P().sounds.stream, 0xD32490), 0, 0x80);
-						CharacterLoad(0x223, MB() + 0x10000);
+						CharacterLoad(0x223, MB() + own::Offset(0x5C11EF)); // 0x10000
 					}
 					else if (e == 44) BdPlaySummonStream(0x80, 0, 0x60);
 					else if (e == 10)
 					{
 						if (LoadState() < 0) return 0;
-						QueueTIMUpload(MB() + 0x10000);
+						QueueTIMUpload(MB() + own::Offset(0x5C123F)); // 0x10000
 						CharacterLoad(0x224, SummonData());
 					}
 				}
@@ -2086,6 +2086,8 @@ namespace s185
 	// bit 1 of 0x22BD010). 64 ticks.
 	// ------------------------------------------------------------------
 	static const uint32_t BLOCK_BYTES = 0x4000;
+	static uint32_t Block0() { return MB() + own::Offset(0x5C75A8); } // 0x20000
+	static uint32_t Block1() { return MB() + own::Offset(0x5C75C4); } // 0x24000
 
 	static void IceBlockMatrix(const Node24 *n, Mat4x3 *m)
 	{
@@ -2181,12 +2183,12 @@ namespace s185
 		Mat4x3 m;
 		IceBlockMatrix(n, &m);
 		int16_t c = n->c;
-		if (c < 0x10) IceBlockBuild(&Frame(), &m, c, MB() + 0x20000, MB() + 0x24000, true);
+		if (c < 0x10) IceBlockBuild(&Frame(), &m, c, Block0(), Block1(), true);
 		else if (c < 0x20) IceBlockWhole(&Frame(), &m, c, shl32(c, 1), false);
 		else
 		{
 			DoneFlags() |= 2;
-			IceBlockShatter(&Frame(), &m, c, MB() + 0x20000, true);
+			IceBlockShatter(&Frame(), &m, c, Block0(), true);
 		}
 		if (Paused()) return 0;
 		n->c++;

@@ -616,6 +616,17 @@ namespace gfc
 {
 namespace alexander
 {
+	// The call of AnimChannelsPos (0xB004CF): on the Remaster FFNx puts its own there, which gives script 623 a workspace
+	// further in the magic buffer (the Remaster's model file is bigger)
+	static void RemasterWorkspace()
+	{
+		if (*(const int32_t *)0xB004D0 == 0xB0BFC0 - 0xB004D4 || U16(CTX(), 0xA0) != 623) return;
+		const uint32_t workspace = x::f<uint32_t (__cdecl *)()>(0x571B50)() + 0x1DE7AC;
+		if (U32(CTX(), 0x70) == workspace) return;
+		U32(CTX(), 0x70) = workspace;
+		U32(CTX(), 0x74) = workspace;
+	}
+
 	static Clone g_c = {};
 
 	static void describe(Clone &c)
@@ -643,6 +654,7 @@ namespace alexander
 		c.tick = 0xB00310;
 		c.load_cb = 0xB07C20;
 		c.lit_dispatcher = false;
+		c.before_pos = RemasterWorkspace;
 		c.bone_count = 18;
 		c.tag_parts = true;
 	}

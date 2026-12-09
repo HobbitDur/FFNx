@@ -232,7 +232,7 @@ namespace p291
 	static const uint32_t ENT_BASE = 0x1D972C0, ENT_SIZE = 0x440; // BattleEntitySlotData[7]
 	static uint8_t g_node_save[0x1030], g_ent_save[ENT_SIZE], g_skel_save[16 + 48 * 64];
 	static uint8_t g_hfr[0xB0];
-	static uint8_t g_vtx_save[0x4000]; // projected vertices of the target draws (2048 x 8 bytes)
+	static uint8_t g_vtx_save[0x10000]; // projected vertices of the target draws (8192 x 8 bytes: the Remaster's models have up to 6000)
 
 	// Next tick's particles and targets (c1 = the next tick), run on the real node / entities
 	// (pure math: no generator, no spawn, no event) and put back by the caller. parts = also
@@ -719,7 +719,7 @@ namespace p291
 	}
 
 	static uint8_t g_held_packets[0x100000];
-	static uint8_t g_scratch_save[0x4000];
+	static uint8_t g_scratch_save[0x8000]; // the creature's vertices (the Remaster's: 2555 x 8 bytes)
 
 	// mirrors the master's queue order; packets go to a private buffer, the vertex scratch at
 	// modelBuffer + 0x31D4 is put back

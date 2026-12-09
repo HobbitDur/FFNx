@@ -666,6 +666,9 @@ namespace act
 
 		auto draw_creatures = [&](uint32_t queue, uint32_t task, uint32_t draw_arg)
 		{
+			// the creature's vertex buffer, where FFNx moves it on the Remaster (Siren, Boko's ChocoBocle)
+			if (draw_arg == 0x258BFB0) draw_arg = Moved(0x746BC3, draw_arg);
+			else if (draw_arg == 0x25642E8) draw_arg = Moved(task == 0x715540 ? 0x7155BB : 0x717663, draw_arg);
 			for (uint32_t node = MEM<uint32_t>(queue); node; node = U32(node, 4))
 			{
 				if (U32(node, 8) != task) continue;

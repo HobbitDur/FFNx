@@ -96,6 +96,7 @@ namespace cura
 	static const uint32_t OVL_LIGHT = 0x2700328;       // its light block (+4 -> lit vertices 0x26F6BA0)
 	static const uint32_t OVL_FIRST = 0x26E5910;       // its first word
 	static const uint32_t LIT_VERTICES = 0x26F6BA0;
+	inline uint32_t LitVertices() { return Moved(0x88CA49, LIT_VERTICES); }
 	static const uint32_t LIGHT_WORDS = 0x1D98992;     // shared battle light words, 4 x stride 0x2C
 	static const uint32_t TAB_RINGS = 0x1613684, TAB_SPARKLES = 0x16136C0, TAB_PARTICLES = 0x16136FC; // s16 per tick
 	static const uint32_t LAYOUT_Aura = 0x1611C20, LAYOUT_Ring = 0x161194C;
@@ -1677,7 +1678,7 @@ namespace cura
 		cx::CopyAnchorFromSource(node, node + 0x1C);
 		U16(node, 0x1E) = (uint16_t)(U16(node, 0x1E) + 0xFA00);
 		U16(node, 0x42) = (uint16_t)Div18(0x100 - (int32_t)S16(node, 0x1E));
-		OverlayInit(R(OVL_STATE), R(OVL_FIRST), R(OVL_LIGHT), R(LIT_VERTICES), entity, U8(node, 0x2D));
+		OverlayInit(R(OVL_STATE), R(OVL_FIRST), R(OVL_LIGHT), LitVertices(), entity, U8(node, 0x2D));
 		U8(node, 0x26) |= 8;
 		U8(entity, 0) |= 4;
 		U8(R(OVL_STATE), 0xC4) = 0x40;

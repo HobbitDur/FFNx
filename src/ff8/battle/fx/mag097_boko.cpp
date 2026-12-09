@@ -1764,7 +1764,9 @@ namespace act
 		if ((U8(node, 0x26) & 4) == 0)
 		{
 			const uint32_t cursor = MEM<uint32_t>(0x1D8E054);
-			MEM<uint32_t>(0x1D8E054) = a_746C10(node, BG(BG_2579EC8), cursor);
+			// (ChocoBocle's vertex buffer: FFNx moves it on the Remaster, its chocobo has more vertices)
+			const uint32_t verts = g_mod->effect_id == 100 ? Moved(0x717663, 0x25642E8) : BG(BG_2579EC8);
+			MEM<uint32_t>(0x1D8E054) = a_746C10(node, verts, cursor);
 			a_739890(node);
 		}
 		return b3_task_tail(node);
@@ -5400,8 +5402,8 @@ namespace
 	uint32_t __cdecl b10_70EE30(void)
 	{
 		MEM<uint32_t>(R(0x25642E0)) = 0x1529B70;
-		MEM<uint32_t>(R(0x25653D8)) = R(0x25658C0);
-		x::MAG_007_sub_8DCC00(R(0x25658C0), 0x16C);
+		MEM<uint32_t>(R(0x25653D8)) = Moved(0x70EE36, 0x25658C0);
+		x::MAG_007_sub_8DCC00(Moved(0x70EE4A, 0x25658C0), 0x16C);
 		const uint32_t c = MEM<uint32_t>(R(0x25653D8));
 		const uint32_t arena = MEM<uint32_t>(R(0x2565888));
 		U32(c, 0x100) = arena;
@@ -5755,7 +5757,7 @@ namespace
 		if ((U8(node, 0x26) & 4) == 0)
 		{
 			const uint32_t cursor = MEM<uint32_t>(0x1D8E054);
-			MEM<uint32_t>(0x1D8E054) = a_746C10(node, R(0x25642E8), cursor);
+			MEM<uint32_t>(0x1D8E054) = a_746C10(node, Moved(0x7155BB, 0x25642E8), cursor);
 			a_739890(node);
 		}
 		const uint8_t status = U8(node, 0x26);

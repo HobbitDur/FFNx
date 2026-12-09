@@ -66,6 +66,12 @@ namespace act
 	// own): R(module address) = where it is now; 0 for the module itself
 	inline uint32_t g_reloc = 0;
 	inline uint32_t R(uint32_t a) { return a + g_reloc; }
+	// a module buffer FFNx moves on the Remaster (own::Moved, fx_port.h): where the operand at `site` says
+	inline uint32_t Moved(uint32_t site, uint32_t classic)
+	{
+		const uint32_t at = *(const uint32_t *)site;
+		return at == classic ? R(classic) : at;
+	}
 
 	// ---- generated: cross-module address classes (canonical = Siren address when Siren has it) ----
 	enum GIdx : int

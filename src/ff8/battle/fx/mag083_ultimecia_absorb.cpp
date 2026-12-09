@@ -2252,7 +2252,7 @@ namespace u083
 		const uint32_t ent = ENT(U8(node, 0x2D));
 		if (S16(node, 0x24) < 0x37)
 			return 0; // void
-		ud_79E590(m, R(0x25CA868), R(0x25CFA58), ent);
+		ud_79E590(m, Moved(0x79E55C, 0x25CA868), R(0x25CFA58), ent);
 		ud_79E5F0();
 		U8(node, 0x26) = (uint8_t)(U8(node, 0x26) | 8);
 		U8(ent, 0) = (uint8_t)(U8(ent, 0) | 4);
@@ -2286,12 +2286,13 @@ namespace u083
 		return a3;
 	}
 
-	// 0x79E5F0 (sub_79E5F0): the polygon state buffer [0x25CF3F0] = 0x209FAB8 (sub_571B70), 0x7D00 bytes cleared
+	// 0x79E5F0 (sub_79E5F0): the polygon state buffer [0x25CF3F0] = 0x209FAB8 (sub_571B70), 0x7D00 bytes cleared; on the
+	// Remaster (its vertex buffer is moved) all its models' polygons need
 	uint32_t __cdecl ud_79E5F0(void)
 	{
 		const uint32_t b = gx::sub_571B70();
 		MEM<uint32_t>(R(0x25CF3F0)) = b;
-		return x::MAG_007_sub_8DCC00(b, 0x7D00);
+		return x::MAG_007_sub_8DCC00(b, own::Offset(0x79E55C) == 0x25CA868 ? 0x7D00 : 0x20000);
 	}
 
 	// 0x79E610 (sub_79E610): absorption state 1 - threshold +0xC0 down by 0x10 per tick (to 0), countdown

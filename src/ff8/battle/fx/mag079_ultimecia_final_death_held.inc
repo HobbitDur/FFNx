@@ -117,7 +117,7 @@ namespace udeath
 	static int g_nnotes = 0;
 	static uint32_t g_note_tick = 0xFFFFFFFF;
 	static uint32_t g_pkt_start = 0, g_fa_start = 0;
-	static uint8_t g_held_packets[0x40000], g_held_fa[0x60000];
+	static uint8_t g_held_packets[0x80000], g_held_fa[0x80000];
 
 	// the caster-model task's draw of this real tick (one task)
 	struct ModelNote

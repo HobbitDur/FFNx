@@ -172,12 +172,12 @@ namespace q116
 		// double-buffered packet arena inside the model buffer
 		if (node->parity)
 		{
-			PacketCursor() = (uint32_t)(ModelBuffer() + 0x2E50);
+			PacketCursor() = (uint32_t)(ModelBuffer() + own::Offset(0x6C3773)); // 0x2E50
 			node->parity = 0;
 		}
 		else
 		{
-			PacketCursor() = (uint32_t)(ModelBuffer() + 0x15E50);
+			PacketCursor() = (uint32_t)(ModelBuffer() + own::Offset(0x6C378D)); // 0x15E50
 			node->parity = 1;
 		}
 		ScreenFlash() = 0;
@@ -339,8 +339,8 @@ namespace q116
 	static const uint8_t *const BOLT_VERTICES = (const uint8_t *)0x1298C70; // 8 bytes each
 	static const uint8_t *const DIST_TABLE = (const uint8_t *)0x12B05F0;    // [|dy|][|dx|] -> length, 128 x 128
 
-	inline BoltSeg *&SegFreeHint() { return *(BoltSeg **)(ModelBuffer() + 0x43A00); }
-	inline BoltSeg *SegPool() { return (BoltSeg *)(ModelBuffer() + 0x40200); }
+	inline BoltSeg *&SegFreeHint() { return *(BoltSeg **)(ModelBuffer() + own::Offset(0x6C779A)); } // 0x43A00
+	inline BoltSeg *SegPool() { return (BoltSeg *)(ModelBuffer() + own::Offset(0x6C77B4)); }              // 0x40200
 
 	// 0x6C7790
 	static BoltSeg *SegAlloc(int16_t vertex, int16_t width, int16_t intensity, int16_t decay)
@@ -646,8 +646,8 @@ namespace q116
 	static const int16_t *const SIN_TABLE = (const int16_t *)0x12B4770; // 4096 entries, 4.12
 	static void *const SEQ_ImpactFlash = (void *)0x12AE400;
 
-	inline BoltVert *&VertFreeHint() { return *(BoltVert **)(ModelBuffer() + 0x3F1FC); }
-	inline BoltVert *VertPool() { return (BoltVert *)(ModelBuffer() + 0x3C9FC); }
+	inline BoltVert *&VertFreeHint() { return *(BoltVert **)(ModelBuffer() + own::Offset(0x6C7E38)); } // 0x3F1FC
+	inline BoltVert *VertPool() { return (BoltVert *)(ModelBuffer() + own::Offset(0x6C7E4E)); }            // 0x3C9FC
 
 	// 0x6C7E30: new vertex at pos (8 bytes are copied, then width overwrites the 4th word)
 	static BoltVert *VertAlloc(const int16_t *pos, int16_t width)
@@ -1129,7 +1129,7 @@ namespace q116
 	{
 		int32_t length;
 		ArcSeg *pts = ArcCurve(arc, arc->progress, &length);
-		const int16_t *profile = (const int16_t *)(ModelBuffer() + 0x3C25C);
+		const int16_t *profile = (const int16_t *)(ModelBuffer() + own::Offset(0x6C3CE2)); // 0x3C25C
 		for (int i = 1; i < 15; i++)
 		{
 			int32_t amp = mul32(profile[i], length) >> 12;
@@ -1154,7 +1154,7 @@ namespace q116
 		FX_HELD(held_note_arc(arc);)
 		ArcBuildDraw(arc);
 		if (Pause()) return 0;
-		const int16_t *profile = (const int16_t *)(ModelBuffer() + 0x3C25C);
+		const int16_t *profile = (const int16_t *)(ModelBuffer() + own::Offset(0x6C3CE2)); // 0x3C25C
 		arc->progress += arc->speed;
 		if (arc->progress <= 0x1000) return 0;
 		arc->progress = 0x1000;
@@ -1355,15 +1355,15 @@ namespace q116
 		{
 			if (v7 == 0)
 			{
-				for (uint32_t i = 0x3C25C; i < 0x3C27C; i += 2)
+				for (uint32_t i = own::Offset(0x6C3CE2), end = i + 0x20; i < end; i += 2) // 0x3C25C
 				{
 					int16_t s = (int16_t)ComputeSin((int32_t)(v7 << 11) / 15);
 					v7++;
 					*(int16_t *)(ModelBuffer() + i) = s;
 				}
-				InitTaskQueuePool(&QueueCreature().first, ModelBuffer() + 0x3BA5C, 0x80, 0x10);
-				InitTaskQueuePool(&QueueBolts().second, ModelBuffer() + 0x3C27C, 0x3C, 0x20);
-				InitTaskQueuePool(&QueueBolts().first, ModelBuffer() + 0x3F200, 0x20, 0x80);
+				InitTaskQueuePool(&QueueCreature().first, ModelBuffer() + own::Offset(0x6C3D27), 0x80, 0x10); // 0x3BA5C
+				InitTaskQueuePool(&QueueBolts().second, ModelBuffer() + own::Offset(0x6C3D43), 0x3C, 0x20); // 0x3C27C
+				InitTaskQueuePool(&QueueBolts().first, ModelBuffer() + own::Offset(0x6C3D61), 0x20, 0x80); // 0x3F200
 				cx::Sub6C7CC0();
 				cx::Sub6C7690();
 				D32(0x18) = G32(CAM_AT);
@@ -1784,7 +1784,7 @@ namespace q116
 		{
 			memcpy((void *)0x1298C68, cx::SummonData(), 0x427F * 4);
 			memcpy((void *)0x12A9664, cx::SummonData() + 0x109FC, 0x1367 * 4);
-			cx::Sub508630(ModelBuffer() + 0x2E50, &DoneFlag());
+			cx::Sub508630(ModelBuffer() + own::Offset(0x6C51C6), &DoneFlag()); // 0x2E50
 			cx::Sub6C6500(1);
 			return TASK_END;
 		}

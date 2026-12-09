@@ -616,7 +616,7 @@ namespace q116
 	// real tick's replayed when the next one is not known (the module generator is not touched)
 	static void ArcDrawMemo(ArcNode *arc, const ArcMemo *m, const ArcNext *nx, int num, int den, int16_t *carry)
 	{
-		const int16_t *profile = (const int16_t *)(ModelBuffer() + 0x3C25C);
+		const int16_t *profile = (const int16_t *)(ModelBuffer() + own::Offset(0x6C3CE2)); // 0x3C25C
 		int32_t len0 = 0, len1 = 0;
 		if (nx)
 		{
@@ -658,7 +658,7 @@ namespace q116
 		ArcDrawMemo(arc, m, g_arc_next_ok ? g_arc_next.get(arc) : nullptr, num, den, carry);
 	}
 
-	static uint8_t g_held_packets[0x60000];
+	static uint8_t g_held_packets[0x80000];
 
 	// ---- held-frame memo of what the real tick drew ----
 	struct CreaturePlay { prim::Layout *l; uint32_t cb; bool compose; uint8_t arg[0x2C]; };

@@ -38,8 +38,8 @@ namespace ff8fx
 namespace abadon314
 {
 	static const uint32_t SCRATCH = 0x400;
-	static const uint32_t ARENA = 0x10000;         // module packet arena per tick
-	static const uint32_t FRAME = 0x40000;         // caster packets (frame arena)
+	static const uint32_t ARENA = 0x40000;         // module packet arena per tick
+	static const uint32_t FRAME = 0x80000;         // caster packets (frame arena)
 	static const uint32_t VERTS = 0x20000;         // the engine's projected-vertex scratch [0x1D98B3C]
 	static const uint32_t SKEL_MAX = 0x20 + 0x30 * 256;
 	static const int REC_MAX = 8;

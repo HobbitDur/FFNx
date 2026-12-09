@@ -127,6 +127,7 @@ namespace o187
 	inline int16_t *BladeP1() { return (int16_t *)own::R(0x24FD988); }
 	inline uint32_t &DoneFlags() { return var<uint32_t>(own::R(0x24FD50C)); } // bit0 creature done
 	inline uint32_t MB() { return var<uint32_t>(own::R(0x24FE8E0)); }        // model buffer (0x20DFAB8)
+	inline uint32_t Texture() { return MB() + own::Offset(0x64756C); }  // the textures' load buffer (mb + 0x14000)
 	inline uint32_t &Cursor() { return var<uint32_t>(0x1D8E054); }   // battle_texture_data_ptr_1D8E054
 	inline uint32_t OT() { return var<uint32_t>(0x1D8E04C) + 0x44; }
 	inline uint8_t *PoolA() { return var<uint8_t *>(0xE41E50); }     // mb + 0x30000
@@ -364,10 +365,10 @@ namespace o187
 	{
 		const uint32_t mb = (uint32_t)layouts::MagicBuffer();
 		var<uint32_t>(own::R(0x24FE8E0)) = mb;
-		var<uint32_t>(0xE41E50) = mb + 0x30000;
-		var<uint32_t>(0xE41E98) = mb + 0x38000;
-		var<uint32_t>(0xE41E54) = mb + 0x31000;
-		var<uint32_t>(0xE41E58) = mb + 0x32000;
+		var<uint32_t>(0xE41E50) = mb + own::Offset(0x6472EB); // 0x30000
+		var<uint32_t>(0xE41E98) = mb + own::Offset(0x647307); // 0x38000
+		var<uint32_t>(0xE41E54) = mb + own::Offset(0x6472FC); // 0x31000
+		var<uint32_t>(0xE41E58) = mb + own::Offset(0x647302); // 0x32000
 		const uint8_t *action = *(uint8_t **)(ctx + 4);
 		var<uint32_t>(own::R(0x24FE8E8)) = 0xFA54A8;
 		const int32_t target = (*(uint8_t **)(action + 8))[0];
@@ -424,7 +425,7 @@ namespace o187
 			if (c == 1)
 			{
 				BdPlaySE(fxp::sound(P().sounds.start, 0xE41E40), 0, 0x80);
-				CharacterLoad(0x225, MB() + 0x14000);
+				CharacterLoad(0x225, Texture());
 			}
 			else if (c == 6) SpawnGrids();
 			else if (c == 10) LinkTask(ORIG_DebrisTask);
@@ -434,7 +435,7 @@ namespace o187
 			if (c == 1)
 			{
 				if (LoadState() < 0) return 0;
-				QueueTIMUpload(MB() + 0x14000);
+				QueueTIMUpload(Texture());
 				CharacterLoad(0x226, MB());
 			}
 			else if (c == 10)
@@ -463,12 +464,12 @@ namespace o187
 				else if (c == 1)
 				{
 					if (LoadState() < 0) return 0;
-					CharacterLoad(0x228, MB() + 0x14000);
+					CharacterLoad(0x228, Texture());
 				}
 				else if (c == 11)
 				{
 					if (LoadState() < 0) return 0;
-					QueueTIMUpload(MB() + 0x14000);
+					QueueTIMUpload(Texture());
 				}
 				else if (c == 25) CharacterLoad(0x229, SummonData());
 			}

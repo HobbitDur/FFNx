@@ -145,6 +145,7 @@ namespace o326
 	inline int16_t *BladeP1() { return (int16_t *)own::R(0x24F1318); }
 	inline uint32_t &DoneFlags() { return var<uint32_t>(own::R(0x24F0C84)); } // bit0 creature done
 	inline uint32_t MB() { return var<uint32_t>(own::R(0x24F22DC)); }        // model buffer (0x20DFAB8)
+	inline uint32_t Texture() { return MB() + own::Offset(0x62AA6C); }  // the textures' load buffer (mb + 0x14800)
 	inline uint32_t &Cursor() { return var<uint32_t>(0x1D8E054); }   // battle_texture_data_ptr_1D8E054
 	inline uint32_t OT() { return var<uint32_t>(0x1D8E04C) + 0x44; }
 	inline uint8_t *PoolA() { return var<uint8_t *>(0xE19668); }     // mb + 0x30800
@@ -417,12 +418,12 @@ namespace o326
 	{
 		const uint32_t mb = (uint32_t)layouts::MagicBuffer();
 		var<uint32_t>(own::R(0x24F22DC)) = mb;
-		var<uint32_t>(0xE19668) = mb + 0x30800;
-		var<uint32_t>(0xE196B0) = mb + 0x38800;
-		var<uint32_t>(0xE1966C) = mb + 0x31800;
-		var<uint32_t>(0xE19670) = mb + 0x32800;
+		var<uint32_t>(0xE19668) = mb + own::Offset(0x62A7EB); // 0x30800
+		var<uint32_t>(0xE196B0) = mb + own::Offset(0x62A807); // 0x38800
+		var<uint32_t>(0xE1966C) = mb + own::Offset(0x62A7FC); // 0x31800
+		var<uint32_t>(0xE19670) = mb + own::Offset(0x62A802); // 0x32800
 		const uint8_t *action = *(uint8_t **)(ctx + 4);
-		var<uint32_t>(own::R(0x24F22E4)) = 0xEECC30;
+		var<uint32_t>(own::R(0x24F22E4)) = own::Offset(0x62A83C); // 0xEECC30
 		const int32_t target = (*(uint8_t **)(action + 8))[0];
 		var<uint8_t *>(own::R(0x24F2174)) = ctx;
 		var<int32_t>(own::R(0x24F0C80)) = target;
@@ -477,7 +478,7 @@ namespace o326
 			if (c == 1)
 			{
 				BdPlaySE(fxp::sound(P().sounds.start, 0xE1964C), 0, 0x80);
-				CharacterLoad(0x2E1, MB() + 0x14800);
+				CharacterLoad(0x2E1, Texture());
 			}
 			else if (c == 6) SpawnGrids();
 			else if (c == 10) LinkTask(ORIG_DebrisTask);
@@ -487,7 +488,7 @@ namespace o326
 			if (c == 1)
 			{
 				if (LoadState() < 0) return 0;
-				QueueTIMUpload(MB() + 0x14800);
+				QueueTIMUpload(Texture());
 				CharacterLoad(0x2E2, MB());
 			}
 			else if (c == 10)
@@ -516,12 +517,12 @@ namespace o326
 				else if (c == 1)
 				{
 					if (LoadState() < 0) return 0;
-					CharacterLoad(0x2E4, MB() + 0x14800);
+					CharacterLoad(0x2E4, Texture());
 				}
 				else if (c == 0xB)
 				{
 					if (LoadState() < 0) return 0;
-					QueueTIMUpload(MB() + 0x14800);
+					QueueTIMUpload(Texture());
 				}
 				else if (c == 0x19) CharacterLoad(0x2E5, SummonData());
 			}
@@ -542,7 +543,7 @@ namespace o326
 			else if ((c -= 0xC) < 0x17) // 195..217
 			{
 				if (c == 3) Stream();
-				else if (c == 0) CharacterLoad(0x2E6, MB() + 0x14800);
+				else if (c == 0) CharacterLoad(0x2E6, Texture());
 			}
 			else if ((c -= 0x17) < 0x22) // 218..251
 			{
@@ -568,7 +569,7 @@ namespace o326
 				if (c == 0)
 				{
 					BdPlaySE(0xE1965C, 0, 0x80);
-					QueueTIMUpload(MB() + 0x14800);
+					QueueTIMUpload(Texture());
 					QueueChainTransformation(Entity(CasterSlot()), 1);
 					SpawnGrids2();
 				}

@@ -3977,7 +3977,7 @@ namespace udeath
 		const uint32_t slot = U8(node, 0x2C);
 		const uint32_t ent = 0x1D972C0 + slot * 0x9C;
 		gx::QueueChainTransformation(ent, 0x11);
-		ud_7BD890(R(0x25DF348), R(0x25DF508), R(0x25EA350), ent, (uint32_t)(uint16_t)U8(node, 0x2C)); // movzx dx: the callee reads 16 bits
+		ud_7BD890(R(0x25DF348), Moved(0x7BD82F, 0x25DF508), R(0x25EA350), ent, (uint32_t)(uint16_t)U8(node, 0x2C)); // movzx dx: the callee reads 16 bits
 		const uint32_t w1c = U32(ent, 0x1C);
 		const uint32_t w20 = U32(ent, 0x20);
 		MEM<uint32_t>(R(0x25DF404)) = w1c;

@@ -576,6 +576,7 @@ namespace part_core
 		{
 			AnimChannelsNeg();
 			AnimIntegrator();
+			if (c.before_pos) c.before_pos();
 			AnimChannelsPos();
 		}
 		U16(RCTX(), 4) = 0;

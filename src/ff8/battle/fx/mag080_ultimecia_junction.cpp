@@ -3081,7 +3081,7 @@ namespace ujunct
 		const uint8_t ti = U8(node, 0x2D);
 		const uint32_t t = 0x1D972C0 + (uint32_t)ti * 0x9C;
 		const uint32_t c = 0x1D972C0 + (uint32_t)U8(node, 0x2C) * 0x9C;
-		ud_7B4480(R(MODEL_BLOCK), R(0x25D4AF8), R(0x25DE428), t, (uint32_t)ti);
+		ud_7B4480(R(MODEL_BLOCK), Moved(0x7B0A1A, 0x25D4AF8), R(0x25DE428), t, (uint32_t)ti);
 		U8(t, 0) |= 4;
 		U16(c, 0) &= 0xFFFB;
 		U8(t, 1) |= 8;

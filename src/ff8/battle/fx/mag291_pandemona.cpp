@@ -210,12 +210,12 @@ namespace p291
 		FX_HELD(held_note_master();)
 		if (At<uint32_t>(nd, 0x10))
 		{
-			PacketCursor() = (uint32_t)(MB() + 0x71D4);
+			PacketCursor() = (uint32_t)(MB() + own::Offset(0x6ED367)); // 0x71D4
 			At<uint32_t>(nd, 0x10) = 0;
 		}
 		else
 		{
-			PacketCursor() = (uint32_t)(MB() + 0x151D4);
+			PacketCursor() = (uint32_t)(MB() + own::Offset(0x6ED37D)); // 0x151D4
 			At<uint32_t>(nd, 0x10) = 1;
 		}
 		Flash() = 0;

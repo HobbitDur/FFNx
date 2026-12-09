@@ -178,7 +178,7 @@ namespace msweep
 					*(uint32_t *)out = F<uint32_t>(h, 0x1C);
 					*(uint32_t *)(out + 4) = F<uint32_t>(h, 0x20);
 				}
-				else *(uint16_t *)(out + 4) = 0;
+				else *(uint16_t *)(out + 4) = *(const uint16_t *)0x663829; // 0 (0x8000 on the Remaster: FFNx)
 				out += 8;
 			}
 		}

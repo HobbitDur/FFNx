@@ -42,7 +42,7 @@ namespace ff8fx
 namespace mist013
 {
 	static const uint32_t SCRATCH = 0x200;
-	static const uint32_t VERTS_SIZE = 0x2580; // overlay vertex buffer 0x274C3E0..0x274E960
+	static const uint32_t VERTS_SIZE = 0x20000; // overlay vertex buffer 0x274C3E0..0x274E960 (the Remaster's models need more: its buffer moves)
 	static const uint32_t BONE_LENGTH = 0x1D9770C; // written by GetEffectSpawnPosition
 
 	struct Rec
@@ -60,8 +60,8 @@ namespace mist013
 	static uint32_t g_packets = 0;       // module packet cursor at the tick's first draw
 	static uint32_t g_frame_packets = 0; // frame arena cursor at the overlay draw
 	static Rec g_recs[512];
-	static uint8_t g_held_packets[0x8000]; // module arena (0x4000 per tick)
-	static uint8_t g_held_frame[0x20000];  // overlay packets
+	static uint8_t g_held_packets[0x80000]; // module arena (0x4000 per tick)
+	static uint8_t g_held_frame[0x80000];  // overlay packets
 	static uint8_t g_held_verts[VERTS_SIZE];
 	static uint8_t g_model_save[0x4000];   // swirl model bytes put back after the held draw
 
@@ -133,7 +133,7 @@ namespace mist013
 			fc = (uint32_t)g_held_frame;
 			memcpy(ctx, &Overlay(), sizeof(ctx));
 			verts = *(uint32_t *)(OVERLAY_SPRITE + 4);
-			memcpy(g_held_verts, (const void *)OVERLAY_VERTS, sizeof(g_held_verts));
+			if (verts) memcpy(g_held_verts, (const void *)verts, sizeof(g_held_verts)); // (0 until the first overlay starts)
 			*(uint32_t *)(OVERLAY_SPRITE + 4) = (uint32_t)g_held_verts;
 		}
 		~OverlayScope()

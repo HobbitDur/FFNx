@@ -92,7 +92,8 @@ namespace redgiant316
 	static const void *const SOUND_Voice = (const void *)0x1005D54;
 	static const void *const SOUND_Start = (const void *)0x1005D50;
 	static const uint32_t VERTS_B = 0x81C;              // magic buffer: sweep B's vertices
-	static const uint32_t ARENA_A = 0x881C, ARENA_B = 0x1881C;
+	inline uint32_t ArenaA() { return own::Offset(0x6611A3); } // 0x881C
+	inline uint32_t ArenaB() { return own::Offset(0x6611BD); } // 0x1881C
 	static const int16_t PAGE_MOVE = 0xB, CLUT_MOVE = 0x414;
 
 	// ------------------------------------------------------------------
@@ -290,7 +291,7 @@ namespace redgiant316
 					*(uint32_t *)out = F<uint32_t>(h, 0x1C);
 					*(uint16_t *)(out + 4) = F<uint16_t>(h, 0x20);
 				}
-				else *(uint16_t *)(out + 4) = 0;
+				else *(uint16_t *)(out + 4) = *(const uint16_t *)0x6626FE; // 0 (0x8000 on the Remaster: FFNx)
 				out += 0x10;
 			}
 		}
@@ -630,12 +631,12 @@ namespace redgiant316
 		RootNode *r = (RootNode *)n;
 		if (r->parity != 0)
 		{
-			PacketCursor() = TexBase() + ARENA_A;
+			PacketCursor() = TexBase() + ArenaA();
 			r->parity = 0;
 		}
 		else
 		{
-			PacketCursor() = TexBase() + ARENA_B;
+			PacketCursor() = TexBase() + ArenaB();
 			r->parity = 1;
 		}
 		Flash() = 0;

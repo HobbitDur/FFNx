@@ -35,10 +35,11 @@ namespace ff8fx
 namespace redgiant316
 {
 	static const uint32_t SCRATCH = 0x400;
-	static const uint32_t ARENA = 0x10000;         // module packet arena per tick
-	static const uint32_t FRAME = 0x40000;         // caster packets (frame arena)
+	static const uint32_t ARENA = 0x40000;         // module packet arena per tick
+	static const uint32_t FRAME = 0x80000;         // caster packets (frame arena)
 	static const uint32_t VERTS_ENG = 0x20000;     // sweep A: the engine's projected-vertex scratch [0x1D98B3C]
-	static const uint32_t VERTS_MOD = ARENA_A - VERTS_B; // sweep B: magic buffer + 0x81C .. the first arena
+	// sweep B: magic buffer + 0x81C .. the first arena
+	static uint32_t VertsMod() { const uint32_t n = ArenaA() - VERTS_B; return n < VERTS_ENG ? n : VERTS_ENG; }
 	static const uint32_t SKEL_MAX = 0x20 + 0x30 * 256;
 
 	enum SweepKind { SWEEP_NONE, SWEEP_A, SWEEP_B };
@@ -103,7 +104,7 @@ namespace redgiant316
 			const uint32_t v = var<uint32_t>(0x1D98B3C);
 			if (v) memcpy(g_verts_drawn, (const void *)v, VERTS_ENG);
 		}
-		else memcpy(g_verts_drawn, (const void *)(TexBase() + VERTS_B), VERTS_MOD);
+		else memcpy(g_verts_drawn, (const void *)(TexBase() + VERTS_B), VertsMod());
 	}
 
 	static void held_note_particles(const MainNode *m)
@@ -149,7 +150,7 @@ namespace redgiant316
 		}
 		else
 		{
-			memcpy(g_held_verts, g_verts_drawn, VERTS_MOD);
+			memcpy(g_held_verts, g_verts_drawn, VertsMod());
 			SweepB((MainNode *)g_main, ent, (uint32_t)g_held_verts, level, PG().sweep.page, PG().sweep.clut);
 		}
 		g_drawing = false;

@@ -446,9 +446,9 @@ namespace d325
 			int32_t tt = (int32_t)((M.morph_e << 12) / 12u);
 			tt = Toward(tt, (int32_t)(((M.morph_e + 1) << 12) / 12u), c, cn, 0x5B, 0x67, num, den);
 			// the morphed model is built into ModelBuffer + 0x4C244 (the next tick rebuilds it): put back
-			memcpy(g_morph_save, ModelBuffer() + 0x4C244, sizeof(g_morph_save));
-			x::MorphPair(0, -0x2000, (int16_t)FarZ(), (uint32_t)(ModelBuffer() + 0x4C244), t->flip, 2, tt, t->morph_b, 2, tt);
-			memcpy(ModelBuffer() + 0x4C244, g_morph_save, sizeof(g_morph_save));
+			memcpy(g_morph_save, ModelBuffer() + Data(0x4C244), sizeof(g_morph_save));
+			x::MorphPair(0, -0x2000, (int16_t)FarZ(), (uint32_t)(ModelBuffer() + Data(0x4C244)), t->flip, 2, tt, t->morph_b, 2, tt);
+			memcpy(ModelBuffer() + Data(0x4C244), g_morph_save, sizeof(g_morph_save));
 		}
 		for (int i = 0; i < M.nflip; i++)
 		{
@@ -541,16 +541,16 @@ namespace d325
 			// the next tick's anim switches (SetAnim before its AdvanceAnim) hold the pose
 			bool adv = cn == c + 1 && !Pause() && cn != 0xAD && cn != 0xC9 && cn != 0xEE && cn != 0xF6 && cn != 0x148 && cn != 0x1C8;
 			ModelHeld(e1, adv, num, den, [&]() {
-				if (kind == 1) x::DrawStylised(e1, -0x2000, 0x80, 2, ModelBuffer() + MB_MORPH);
-				else if (kind == 2) x::DrawStylised(e1, -0x22BC, 0x80, 0, ModelBuffer() + MB_MORPH);
-				else FrameCursor() = x::DrawModel(e1, ModelBuffer() + MB_MORPH, FrameCursor(), ModelDrawMode());
+				if (kind == 1) x::DrawStylised(e1, -0x2000, 0x80, 2, ModelBuffer() + MbMorph());
+				else if (kind == 2) x::DrawStylised(e1, -0x22BC, 0x80, 0, ModelBuffer() + MbMorph());
+				else FrameCursor() = x::DrawModel(e1, ModelBuffer() + MbMorph(), FrameCursor(), ModelDrawMode());
 			});
 			Root(e1) = root;
 			*(uint32_t *)(e1 + 0x28) = colour;
 		}
 		if (M.e2_draw)
 			ModelHeld(e2, cn == c + 1 && !Pause() && cn != 0x148, num, den, [&]() {
-				FrameCursor() = x::DrawModel(e2, ModelBuffer() + MB_MORPH, FrameCursor(), ModelDrawMode());
+				FrameCursor() = x::DrawModel(e2, ModelBuffer() + MbMorph(), FrameCursor(), ModelDrawMode());
 			});
 
 		if (M.pmode == 2) BoltsHeld(c, cn, num, den);
@@ -576,7 +576,7 @@ namespace d325
 	}
 
 	static uint8_t g_held_packets[0x80000]; // module arena 0x20000, then the frame arena (model draws)
-	static uint8_t g_scratch_save[MB_STREAM_STATE - MB_MORPH];
+	static uint8_t g_scratch_save[0x8000]; // the skinning scratch (the Remaster's Diablos: 2682 x 8 bytes)
 	static uint8_t g_pool_save[MB_ARENA_A - MB_PARTICLES];
 
 	static bool HeldReady() { return g_ported_tick == g_real_tick; }
@@ -597,7 +597,7 @@ namespace d325
 		if (!MB) return;
 		uint32_t cursor = PacketCursor(), frame_cursor = FrameCursor();
 		Mat4x3 effect_camera = EffectCamera();
-		memcpy(g_scratch_save, MB + MB_MORPH, sizeof(g_scratch_save));
+		memcpy(g_scratch_save, MB + MbMorph(), sizeof(g_scratch_save));
 		memcpy(g_pool_save, MB + MB_PARTICLES, sizeof(g_pool_save));
 		PacketCursor() = (uint32_t)g_held_packets;
 		FrameCursor() = (uint32_t)g_held_packets + 0x20000;
@@ -613,7 +613,7 @@ namespace d325
 			}
 		}
 
-		memcpy(MB + MB_MORPH, g_scratch_save, sizeof(g_scratch_save));
+		memcpy(MB + MbMorph(), g_scratch_save, sizeof(g_scratch_save));
 		memcpy(MB + MB_PARTICLES, g_pool_save, sizeof(g_pool_save));
 		EffectCamera() = effect_camera;
 		PacketCursor() = cursor;

@@ -90,8 +90,8 @@ namespace hipotion
 	static uint32_t g_fa_start = 0;       // frame arena cursor at the tick's first overlay draw
 	static uint32_t g_fa_n = 0;
 	static uint8_t g_fa_bytes[0x40000];   // the frame arena bytes the overlay draws wrote
-	static uint8_t g_held_packets[0x20000]; // module arena (0x12000 per tick)
-	static uint8_t g_held_frame[0x40000];
+	static uint8_t g_held_packets[0x80000]; // module arena (0x12000 per tick)
+	static uint8_t g_held_frame[0x80000];
 	static uint8_t g_held_blend[0x8000];  // blended vertex frames of the replayed plays
 
 	static void held_note_master()
@@ -397,12 +397,14 @@ namespace hipotion
 		// everything the replayed draws write besides packets is put back: the overlay's light
 		// block / state and lit vertices, the shadow temporaries of 0x5088A0, a wide Field_Alloc
 		// scratch (bone matrices from a pose), the frame arena cursor
-		static uint8_t ovl[OVL_HI - OVL_LO], lit[Q_EMITTER - LIT_VERTICES], shadow[0x80], scratch[0x8000];
+		static uint8_t ovl[OVL_HI - OVL_LO], lit[0x20000], shadow[0x80], scratch[0x8000];
 		const bool overlay = g_novl > 0;
+		const uint32_t lit_at = LitVertices();
+		const uint32_t lit_n = lit_at == R(LIT_VERTICES) ? Q_EMITTER - LIT_VERTICES : sizeof(lit); // the 2013 buffer, or FFNx's
 		if (overlay)
 		{
 			memcpy(ovl, (const void *)OVL_LO, sizeof(ovl));
-			memcpy(lit, (const void *)LIT_VERTICES, sizeof(lit));
+			memcpy(lit, (const void *)lit_at, lit_n);
 		}
 		memcpy(shadow, (const void *)0x1D999C8, sizeof(shadow));
 		const uint32_t fa = MEM<uint32_t>(0x1D999C4);
@@ -457,7 +459,7 @@ namespace hipotion
 		memcpy((void *)0x1D999C8, shadow, sizeof(shadow));
 		if (overlay)
 		{
-			memcpy((void *)LIT_VERTICES, lit, sizeof(lit));
+			memcpy((void *)lit_at, lit, lit_n);
 			memcpy((void *)OVL_LO, ovl, sizeof(ovl));
 		}
 	}

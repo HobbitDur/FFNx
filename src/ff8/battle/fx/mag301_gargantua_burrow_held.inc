@@ -39,7 +39,7 @@ namespace ff8fx
 namespace burrow301
 {
 	static const uint32_t SCRATCH = 0x400;
-	static const uint32_t ARENA = 0x10000;       // module packet arena per tick
+	static const uint32_t ARENA = 0x40000;       // module packet arena per tick
 
 	struct Rec
 	{
@@ -62,8 +62,8 @@ namespace burrow301
 	static Rec g_recs[3 + 0x20 + 0x20];
 	static Mark g_marks[0x80];              // the marks as the real tick drew them
 	static uint8_t g_held_packets[ARENA];
-	static uint8_t g_held_frame[0x40000];   // body packets (frame arena)
-	static uint8_t g_held_verts[0x8000];    // blended vertex frames / the body's vertices (magic buffer + 0x1494)
+	static uint8_t g_held_frame[0x80000];   // body packets (frame arena)
+	static uint8_t g_held_verts[0x20000];   // blended vertex frames / the body's vertices (magic buffer + 0x1494)
 
 	static void held_note_root()
 	{

@@ -1906,12 +1906,12 @@ namespace g218
 			if (d == 2)
 			{
 				BdPlaySE(fxp::sound(PG().sounds.start, 0xE257D0), 0, 0x80);
-				CharacterLoad(0x2C1, Tex() + 0x11000);
+				CharacterLoad(0x2C1, Tex() + own::Offset(0x632950)); // 0x11000
 			}
 			else if (d == 0x10)
 			{
 				if (LoadState() < 0) return 0;
-				QueueTIMUpload(Tex() + 0x11000);
+				QueueTIMUpload(Tex() + own::Offset(0x632950)); // 0x11000
 				CharacterLoad(0x2C2, Tex());
 			}
 			else if (d == 0) LinkQ1(ORIG_FadeTileTask);
@@ -1936,17 +1936,17 @@ namespace g218
 		}
 		else if ((d -= 9) < 0x33)
 		{
-			if (d == 0) CharacterLoad(0x2C3, Tex() + 0x11000);
+			if (d == 0) CharacterLoad(0x2C3, Tex() + own::Offset(0x632950)); // 0x11000
 			else if (d == 0xE)
 			{
 				if (LoadState() < 0) return 0;
-				QueueTIMUpload(Tex() + 0x11000);
+				QueueTIMUpload(Tex() + own::Offset(0x632950)); // 0x11000
 			}
-			else if (d == 0xF) CharacterLoad(0x2C4, Tex() + 0x11000);
+			else if (d == 0xF) CharacterLoad(0x2C4, Tex() + own::Offset(0x632950)); // 0x11000
 			else if (d == 0x19)
 			{
 				if (LoadState() < 0) return 0;
-				QueueTIMUpload(Tex() + 0x11000);
+				QueueTIMUpload(Tex() + own::Offset(0x632950)); // 0x11000
 			}
 		}
 		else if ((d -= 0x33) < 0x2D)
@@ -2052,9 +2052,9 @@ namespace g218
 	{
 		const uint32_t mb = (uint32_t)layouts::MagicBuffer();
 		var<uint32_t>(own::R(0x24F3550)) = mb;
-		var<uint32_t>(0xE257E8) = mb + 0x2F800;
-		var<uint32_t>(0xE257E0) = mb + 0x2D000;
-		var<uint32_t>(0xE257E4) = mb + 0x2E800;
+		var<uint32_t>(0xE257E8) = mb + own::Offset(0x6326EB); // 0x2F800
+		var<uint32_t>(0xE257E0) = mb + own::Offset(0x6326E0); // 0x2D000
+		var<uint32_t>(0xE257E4) = mb + own::Offset(0x6326E6); // 0x2E800
 		const uint8_t *action = *(uint8_t **)(ctx + 4);
 		const int32_t target = (*(uint8_t **)(action + 8))[0];
 		var<uint8_t *>(own::R(0x24F336C)) = ctx;

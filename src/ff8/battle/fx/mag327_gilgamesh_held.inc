@@ -657,7 +657,7 @@ namespace g327
 			if (m.threshold > 0)
 			{
 				uint8_t *h = (uint8_t *)FieldAlloc(0xB0);
-				*(uint32_t *)(h + 0x2C) = MB() + 0x22000;
+				*(uint32_t *)(h + 0x2C) = MB() + own::Offset(0x595F8C); // 0x22000
 				*(int32_t *)(h + 0x44) = m.threshold;
 				MaterialDraw(h, E);
 				FieldFree(0xB0);

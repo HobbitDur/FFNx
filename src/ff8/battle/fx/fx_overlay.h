@@ -449,11 +449,19 @@ namespace overlay
 		if (c->slot != 0xFF) BuildBoneMatricesFromPose(entity + 0x60);
 	}
 
+	// The overlay vertex buffer: 16 bytes per vertex, 1600 of them in the game's (Cure's, Potion's, a copy's). The
+	// Remaster's models have more (Rinoa 1663, monsters up to 6030): there the overlay gets a buffer of its own. (FFNx
+	// moves what follows Cure's buffer, and Potion's only in newer versions.)
+	static const uint32_t VERTS_GAME = 0x6400, VERTS_MAX = 0x20000;
+	inline uint8_t g_remaster_verts[VERTS_MAX];
+	inline bool remaster() { return own::Offset(0x8D6ADF) != 0x278A228; }   // FFNx moved Cure's emitter queue
+
 	// MAG_001_CURE_SetupTargetOverlay (0x8D8280): `packets` the module's packet cursor, `rgb` the
 	// projected colour (128 = the image as it is), `light_dist` the projector distance
 	inline void SetupTargetOverlay(OverlayCtx *c, uint32_t a00, uint8_t *sprite, uint32_t verts, uint8_t *entity, int32_t slot,
 	                               uint32_t *packets, const uint8_t *rgb, int32_t light_dist)
 	{
+		if (remaster()) verts = (uint32_t)g_remaster_verts;
 		c->entity = entity;
 		c->a00 = a00;
 		c->slot = (int16_t)slot;

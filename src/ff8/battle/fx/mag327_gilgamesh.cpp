@@ -593,9 +593,9 @@ namespace g327
 	{
 		const uint32_t mb = (uint32_t)layouts::MagicBuffer();
 		var<uint32_t>(own::R(0x2200FB8)) = mb;
-		var<uint32_t>(0xCD03A0) = mb + 0x31800;
-		var<uint32_t>(0xCD0398) = mb + 0x2E000;
-		var<uint32_t>(0xCD039C) = mb + 0x2F800;
+		var<uint32_t>(0xCD03A0) = mb + own::Offset(0x58D77B); // 0x31800
+		var<uint32_t>(0xCD0398) = mb + own::Offset(0x58D770); // 0x2E000
+		var<uint32_t>(0xCD039C) = mb + own::Offset(0x58D776); // 0x2F800
 		const uint8_t *action = *(uint8_t **)(ctx + 4);
 		const int32_t target = (*(uint8_t **)(action + 8))[0];
 		var<uint8_t *>(own::R(0x2200DF0)) = ctx;
@@ -712,7 +712,7 @@ namespace g327
 			{
 				if (LoadState() < 0) return 0;
 				QueueTIMUpload(MB() + 0x8000);
-				CharacterLoad(0x2ED, MB() + 0x22000);
+				CharacterLoad(0x2ED, MB() + own::Offset(0x592605)); // 0x22000
 			}
 			else if (e == 0x1E)
 			{
@@ -732,7 +732,7 @@ namespace g327
 			{
 				BdPlaySE(fxp::sound(P().sounds.horse, 0xCD0380), 0, 0x80);
 				BdPlaySummonStream(0x80, 0, 0x60);
-				CharacterLoad(0x2EF, MB());
+				CharacterLoad(0x2EF, own::Pushed(0x5926A2, MB())); // FFNx loads the bigger Remaster file further and points the model at it
 				LinkQ2(ORIG_Gil2DrawTask);
 				LinkQ1(ORIG_Gil2Task);
 				LinkFeedback(1, 0x5C);
@@ -2926,7 +2926,7 @@ namespace g327
 		}
 		else if (c - 25 < 20)
 		{
-			uint32_t buf = MB() + 0x22000;
+			uint32_t buf = MB() + own::Offset(0x595F8C); // 0x22000
 			if (c == 25)
 				for (int k = 0; k < 0x200; k++) ((uint32_t *)buf)[k] = 0x40004000;
 			uint8_t *h = (uint8_t *)FieldAlloc(0xB0);
@@ -2968,9 +2968,9 @@ namespace g327
 		if (n->c == 0)
 		{
 			ModelMatrixInit(GIL2() + 0x40, 0, -1000, 0);
-			ModelInit(GIL2(), (uint8_t *)own::R(0x21FF2B0), (uint8_t *)(MB() + 0x22000), 0x80);
+			ModelInit(GIL2(), (uint8_t *)own::R(0x21FF2B0), (uint8_t *)(MB() + own::Offset(0x596750)), 0x80); // 0x22000
 			SetAnim(GIL2(), 0);
-			uint8_t *buf = (uint8_t *)(MB() + 0x2379C);
+			uint8_t *buf = (uint8_t *)(MB() + own::Offset(0x59679A)); // 0x2379C
 			for (int j = 0; j < 4; j++, buf += 0x1860)
 			{
 				ModelInit(Arm(j), (uint8_t *)(own::R(0x21FFC78) + 0x34 * j), buf, 0x40);

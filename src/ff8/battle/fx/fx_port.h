@@ -173,6 +173,19 @@ namespace ff8fx
 		inline uint32_t reloc = 0;                             // its module memory moved by this (0: the module's own)
 		inline uint32_t (*task_of)(uint32_t orig) = nullptr;   // the program's own task for an original (0: none)
 		inline uint32_t R(uint32_t a) { return a + reloc; }    // a module address, where the running copy has it
+		// Buffers FFNx moves on the Remaster (its models are bigger: patch_ff8_remastered_battle_effect_layout), by
+		// rewriting the operands of the original code. A port takes the position from the operand at `site`, so it uses
+		// the same memory as the original functions it still calls, on both versions.
+		inline uint32_t Offset(uint32_t site) { return *(const uint32_t *)site; }   // an offset in the magic buffer, or a size
+		// a module buffer (`classic`: its address in the 2013 game). A copy has its own, except on the Remaster: it takes
+		// FFNx's, its own has the 2013 size (these buffers only hold what one draw writes)
+		inline uint32_t Moved(uint32_t site, uint32_t classic)
+		{
+			const uint32_t at = *(const uint32_t *)site;
+			return at == classic ? R(classic) : at;
+		}
+		// `mov eax, [pointer]` at `site`, or the `push address` FFNx writes over it
+		inline uint32_t Pushed(uint32_t site, uint32_t classic) { return *(const uint8_t *)site == 0x68 ? *(const uint32_t *)(site + 1) : classic; }
 		// the ports a program may run, by original (the modules note theirs, their setups and loaders too)
 		inline uint32_t g_orig[4096];
 		inline void *g_port[4096];

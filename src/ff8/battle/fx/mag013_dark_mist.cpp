@@ -1203,7 +1203,7 @@ namespace mist013
 		{
 			uint8_t slot = o->slot;
 			uint8_t *entity = Entity(slot);
-			InitOverlay(&mc, own::R(OVERLAY_A00), (uint8_t *)own::R(OVERLAY_SPRITE), own::R(OVERLAY_VERTS), entity, slot);
+			InitOverlay(&mc, own::Moved(0x8C00B1, OVERLAY_A00), (uint8_t *)own::R(OVERLAY_SPRITE), own::Moved(0x8C00A7, OVERLAY_VERTS), entity, slot);
 			o->flags |= 8;
 			entity[0] |= 4;
 			o->phase++;

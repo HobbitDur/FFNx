@@ -107,8 +107,8 @@ namespace s185
 
 	static void held_note_shatter_recs() { MemoRecs(g_recs_shatter, Shards(), SHARD_BYTES); }
 	static void held_note_mount_recs() { MemoRecs(g_recs_mount, Shards(), SHARD_BYTES); }
-	static void held_note_block0_recs() { MemoRecs(g_recs_block0, MB() + 0x20000, BLOCK_BYTES); }
-	static void held_note_block1_recs() { MemoRecs(g_recs_block1, MB() + 0x24000, BLOCK_BYTES); }
+	static void held_note_block0_recs() { MemoRecs(g_recs_block0, Block0(), BLOCK_BYTES); }
+	static void held_note_block1_recs() { MemoRecs(g_recs_block1, Block1(), BLOCK_BYTES); }
 
 	static void held_note_creature(bool shell) { CreatureMemoTake(shell); }
 
@@ -855,8 +855,8 @@ namespace s185
 		if (c < 0x10)
 		{
 			if (g_recs_block0.tick != g_real_tick || g_recs_block1.tick != g_real_tick) return;
-			LerpRecordsNum(g_recs_copy, g_recs_block0.b, (const uint8_t *)(MB() + 0x20000), BLOCK_BYTES, false, mv ? num : 0, den);
-			LerpRecordsNum(g_recs_copy2, g_recs_block1.b, (const uint8_t *)(MB() + 0x24000), BLOCK_BYTES, false, mv ? num : 0, den);
+			LerpRecordsNum(g_recs_copy, g_recs_block0.b, (const uint8_t *)Block0(), BLOCK_BYTES, false, mv ? num : 0, den);
+			LerpRecordsNum(g_recs_copy2, g_recs_block1.b, (const uint8_t *)Block1(), BLOCK_BYTES, false, mv ? num : 0, den);
 			IceBlockBuild(frame, &lm, c, (uint32_t)g_recs_copy, (uint32_t)g_recs_copy2, false);
 		}
 		else if (c < 0x20)
@@ -868,8 +868,8 @@ namespace s185
 		}
 		else if (g_recs_block0.tick == g_real_tick)
 		{
-			LerpRecordsNum(g_recs_copy, g_recs_block0.b, (const uint8_t *)(MB() + 0x20000), BLOCK_BYTES, true, mv ? num : 0, den);
-			RecordsDraw(Cursor(), g_recs_copy, (const uint8_t *)(MB() + 0x20000), BLOCK_BYTES, mv, num, den, [&](uint32_t recs) {
+			LerpRecordsNum(g_recs_copy, g_recs_block0.b, (const uint8_t *)Block0(), BLOCK_BYTES, true, mv ? num : 0, den);
+			RecordsDraw(Cursor(), g_recs_copy, (const uint8_t *)Block0(), BLOCK_BYTES, mv, num, den, [&](uint32_t recs) {
 				IceBlockShatter(frame, &lm, c, recs, false);
 			});
 		}

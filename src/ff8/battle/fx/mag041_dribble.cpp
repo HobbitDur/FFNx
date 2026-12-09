@@ -2531,7 +2531,7 @@ namespace dribble
 		const uint32_t node = a1;
 		const uint32_t slot = U8(node, 0x2D);
 		const uint32_t ent = 0x1D972C0 + slot * 0x9C;
-		db_84C2D0(R(BLK), R(0x267B920), R(0x2698A60), R(0x2690BE8), ent, slot);
+		db_84C2D0(R(BLK), R(0x267B920), R(0x2698A60), Moved(0x84C247, 0x2690BE8), ent, slot);
 		U8(ent, 0) |= 4;
 		const uint32_t p0 = U32(ent, 0x1C);
 		const uint32_t p1 = U32(ent, 0x20);

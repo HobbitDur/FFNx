@@ -250,10 +250,10 @@ namespace c199
 		uint32_t *mb = (uint32_t *)layouts::MagicBuffer();
 		var<uint32_t *>(own::R(0x225A8E0)) = mb;
 		for (int k = 2170; k > 0; k--) mb[k] = ((const uint32_t *)MODEL_CONTAINER)[k];
-		var<uint32_t>(0xCF3588) = (uint32_t)(mb + 43008);   // the dust pool
-		var<uint32_t>(0xCF3590) = (uint32_t)(mb + 0x8000);  // the aim table
+		var<uint32_t>(0xCF3588) = (uint32_t)mb + own::Offset(0x5A877E);   // the dust pool (0x2A000)
+		var<uint32_t>(0xCF3590) = (uint32_t)mb + own::Offset(0x5A8789);   // the aim table (0x20000)
 		var<uint32_t>(0xCF3564) = var<uint32_t>(0x1D98B3C);  // g_BattleVertexWorkspace
-		var<uint32_t>(0xCF358C) = (uint32_t)(mb + 44032);   // the needle pool
+		var<uint32_t>(0xCF358C) = (uint32_t)mb + own::Offset(0x5A8784);   // the needle pool (0x2B000)
 		const uint8_t *action = *(uint8_t **)(ctx + 4);
 		var<uint8_t *>(own::R(0x225A828)) = ctx;
 		const int32_t target = (*(uint8_t **)(action + 8))[0];

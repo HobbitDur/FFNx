@@ -52,7 +52,7 @@ namespace cure001
 	static inline const HealRingParams &P() { return Ring::P(); }
 
 	static const uint32_t SCRATCH = 0x400;
-	static const uint32_t VERTS_SIZE = 0x6400; // overlay vertex buffer 0x2783E28..0x278A228
+	static const uint32_t VERTS_SIZE = overlay::VERTS_MAX; // overlay vertex buffer (the game's: overlay::VERTS_GAME)
 	enum : uint32_t { REC_RING = 1, REC_PARTICLE = 2 };
 
 	struct Rec
@@ -73,8 +73,8 @@ namespace cure001
 	static uint32_t g_frame_packets = 0; // frame arena cursor at the first overlay draw
 	static const void *g_root = nullptr; // root node (the glints' +0x10)
 	static Rec g_recs[1024];
-	static uint8_t g_held_packets[0x10000]; // module arena (0x10000 per tick)
-	static uint8_t g_held_frame[0x20000];   // overlay packets (frame arena)
+	static uint8_t g_held_packets[0x80000]; // module arena (0x10000 per tick)
+	static uint8_t g_held_frame[0x80000];   // overlay packets (frame arena)
 	static uint8_t g_held_verts[VERTS_SIZE];
 
 	static void held_note_root(const RootNode *r)
@@ -143,7 +143,7 @@ namespace cure001
 			fc = (uint32_t)g_held_frame;
 			memcpy(ctx, &Overlay(), sizeof(ctx));
 			verts = *(uint32_t *)(OVERLAY_SPRITE + 4);
-			memcpy(g_held_verts, (const void *)OVERLAY_VERTS, sizeof(g_held_verts));
+			if (verts) memcpy(g_held_verts, (const void *)verts, verts == OVERLAY_VERTS ? overlay::VERTS_GAME : VERTS_SIZE);
 			*(uint32_t *)(OVERLAY_SPRITE + 4) = (uint32_t)g_held_verts;
 		}
 		~OverlayScope()

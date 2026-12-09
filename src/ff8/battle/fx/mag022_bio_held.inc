@@ -48,7 +48,7 @@ namespace ff8fx
 namespace bio022
 {
 	static const uint32_t SCRATCH = 0x200;
-	static const uint32_t VERTS_SIZE = 0x6400; // overlay vertex buffer 0x270E560..0x2714960
+	static const uint32_t VERTS_SIZE = 0x20000; // overlay vertex buffer 0x270E560..0x2714960 (the Remaster's models need more: its buffer moves)
 	// the GTE control registers' float mirrors start with the light matrix L at 0x1CA9210, below
 	// the window of mag_common_held.h (0x1CA9230): Bio's puddle / overlay draws set L
 	static const uint32_t GTE_LIGHT = 0x1CA9210, GTE_LIGHT_SIZE = GTE_CTRL - GTE_LIGHT;
@@ -70,8 +70,8 @@ namespace bio022
 	static uint32_t g_packets = 0;       // module packet cursor at the tick's first draw
 	static uint32_t g_frame_packets = 0; // frame arena cursor at the first overlay draw
 	static Rec g_recs[512];
-	static uint8_t g_held_packets[0x10000]; // module arena (0xC000 per tick)
-	static uint8_t g_held_frame[0x20000];   // overlay packets
+	static uint8_t g_held_packets[0x80000]; // module arena (0xC000 per tick)
+	static uint8_t g_held_frame[0x80000];   // overlay packets
 	static uint8_t g_held_verts[VERTS_SIZE];
 	static uint8_t g_held_mesh[0x6000];     // morphed mesh (largest 0x5024 bytes)
 
@@ -147,7 +147,7 @@ namespace bio022
 			fc = (uint32_t)g_held_frame;
 			memcpy(ctx, &Overlay(), sizeof(ctx));
 			verts = *(uint32_t *)(OVERLAY_SPRITE + 4);
-			memcpy(g_held_verts, (const void *)OVERLAY_VERTS, sizeof(g_held_verts));
+			if (verts) memcpy(g_held_verts, (const void *)verts, sizeof(g_held_verts)); // (0 until the first overlay starts)
 			*(uint32_t *)(OVERLAY_SPRITE + 4) = (uint32_t)g_held_verts;
 		}
 		~OverlayScope()

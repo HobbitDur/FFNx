@@ -80,6 +80,8 @@ namespace healring
 		uint32_t particle_queue, particle_pool;                          // 300 x 0x6C (ring, motes, sparkles)
 		uint32_t glint_queue, glint_pool;                                // 100 x 0x5C
 		uint32_t overlay_ctx, overlay_a00, overlay_sprite, overlay_verts; // the projector overlay's context, descriptor, vertex buffer
+		// { address, operand }: the memory FFNx moves on the Remaster, and an operand of the original code that says where
+		struct { uint32_t address, site; } moved[9];
 	};
 
 #pragma pack(push, 1)
@@ -143,13 +145,20 @@ namespace healring
 		inline static HealRingParams live = game_values({ L.seq_ring, L.seq_ring_end, L.seq_glow, L.seq_sparkle, L.seq_mote, L.sound });
 		static const HealRingParams &P() { return live; }
 
-		static uint32_t &PacketCursor() { return var<uint32_t>(L.packet_cursor); }
+		// where this copy's memory is now
+		static uint32_t At(uint32_t address)
+		{
+			for (const auto &m : L.moved)
+				if (m.address == address && address) return *(const uint32_t *)m.site;
+			return address;
+		}
+		static uint32_t &PacketCursor() { return var<uint32_t>(At(L.packet_cursor)); }
 		static uint32_t &PacketLimit() { return var<uint32_t>(L.packet_limit); }
 		static TaskQueue *QRoot() { return (TaskQueue *)L.root_queue; }
-		static TaskQueue *QEmitters() { return (TaskQueue *)L.emitter_queue; }
+		static TaskQueue *QEmitters() { return (TaskQueue *)At(L.emitter_queue); }
 		static TaskQueue *QParticles() { return (TaskQueue *)L.particle_queue; }
-		static TaskQueue *QGlints() { return (TaskQueue *)L.glint_queue; }
-		static OverlayCtx &Overlay() { return var<OverlayCtx>(L.overlay_ctx); }
+		static TaskQueue *QGlints() { return (TaskQueue *)At(L.glint_queue); }
+		static OverlayCtx &Overlay() { return var<OverlayCtx>(At(L.overlay_ctx)); }
 
 		// ------------------------------------------------------------------
 		// Drawing (the parts' renderers on this module's packet cursor)
@@ -217,7 +226,7 @@ namespace healring
 			const HealRingParams::Glint &gp = P().glint;
 			const int16_t c = r->h.counter;
 			if (!gp.window.has(c)) return;
-			for (int32_t n = gp.count.at(c); n > 0; n--) SpawnGlint(QGlints(), r, L.packet_cursor, gp.style);
+			for (int32_t n = gp.count.at(c); n > 0; n--) SpawnGlint(QGlints(), r, At(L.packet_cursor), gp.style);
 		}
 
 		// ring phase 0 (Ring_State0_Init, Cure 0x8D81B0): spawning on; centre on the line's anchor
@@ -242,7 +251,7 @@ namespace healring
 			r->vel[1] = (int16_t)((int32_t)(int16_t)q / rp.steps.per_tick);
 			FX_NOTE("ring rise per step", -r->vel[1]);
 			FX_NOTE("ring start above feet", rp.start.above);
-			overlay::SetupTargetOverlay(&Overlay(), L.overlay_a00, (uint8_t *)L.overlay_sprite, L.overlay_verts, entity, r->h.slot,
+			overlay::SetupTargetOverlay(&Overlay(), At(L.overlay_a00), (uint8_t *)L.overlay_sprite, L.overlay_verts, entity, r->h.slot,
 			                            &PacketCursor(), P().overlay.rgb, P().overlay.light_dist);
 			*(uint8_t *)&r->h.flags |= 8;
 			entity[0] |= 4;
@@ -459,12 +468,12 @@ namespace healring
 			var<uint32_t>(L.cam_ptr_b) = CAM_SNAPSHOT;
 			if (r->tick & 1)
 			{
-				PacketCursor() = var<uint32_t>(L.arena_a);
+				PacketCursor() = var<uint32_t>(At(L.arena_a));
 				PacketLimit() = var<uint32_t>(L.limit_a);
 			}
 			else
 			{
-				PacketCursor() = var<uint32_t>(L.arena_b);
+				PacketCursor() = var<uint32_t>(At(L.arena_b));
 				PacketLimit() = var<uint32_t>(L.limit_b);
 			}
 			FX_HELD(Held<L>::note_root(r);)
@@ -517,14 +526,14 @@ namespace healring
 				QueueTimUpload(var<uint32_t>(L.texture_file));
 			}
 			const uint32_t file = var<uint32_t>(L.texture_file);
-			var<uint32_t>(L.arena_a) = file;
+			var<uint32_t>(At(L.arena_a)) = file;
 			var<uint32_t>(L.limit_a) = file + 0x10000;
-			var<uint32_t>(L.arena_b) = file + 0x10000;
+			var<uint32_t>(At(L.arena_b)) = file + 0x10000;
 			var<uint32_t>(L.arena_top) = file + 0x20000;
 			var<uint32_t>(L.limit_b) = file + 0x20000;
-			InitTaskQueuePool(QEmitters(), (void *)L.emitter_pool, 0x58, 4);
+			InitTaskQueuePool(QEmitters(), (void *)At(L.emitter_pool), 0x58, 4);
 			InitTaskQueuePool(QParticles(), (void *)L.particle_pool, 0x6C, 300);
-			InitTaskQueuePool(QGlints(), (void *)L.glint_pool, 0x5C, 100);
+			InitTaskQueuePool(QGlints(), (void *)At(L.glint_pool), 0x5C, 100);
 			return QRoot();
 		}
 

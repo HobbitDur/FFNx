@@ -719,14 +719,14 @@ namespace d191
 	static TaskQueue *__cdecl Setup(uint8_t *ctx)   // MagicCastContext (+0 attacker, +2 target mask, +4 the actions)
 	{
 		const uint32_t mb = (uint32_t)layouts::MagicBuffer();
-		var<uint32_t>(0xE3C8C0) = mb + 0x2E000;
-		var<uint32_t>(0xE3C8C4) = mb + 0x2F000;
-		var<uint32_t>(0xE3C8C8) = mb + 0x30000;
-		var<uint32_t>(0xE3C8CC) = mb + 0x31000;
+		var<uint32_t>(0xE3C8C0) = mb + own::Offset(0x63E73B); // 0x2E000
+		var<uint32_t>(0xE3C8C4) = mb + own::Offset(0x63E741); // 0x2F000
+		var<uint32_t>(0xE3C8C8) = mb + own::Offset(0x63E753); // 0x30000
+		var<uint32_t>(0xE3C8CC) = mb + own::Offset(0x63E759); // 0x31000
 		var<uint32_t>(0x24FD3A0) = mb;
-		var<uint32_t>(0xE3C8D8) = mb + 0x37000;
-		var<uint32_t>(0xE3C8D0) = mb + 0x32000;
-		var<uint32_t>(0xE3C8D4) = mb + 0x33000;
+		var<uint32_t>(0xE3C8D8) = mb + own::Offset(0x63E77B); // 0x37000
+		var<uint32_t>(0xE3C8D0) = mb + own::Offset(0x63E770); // 0x32000
+		var<uint32_t>(0xE3C8D4) = mb + own::Offset(0x63E776); // 0x33000
 		const uint8_t *action = *(uint8_t **)(ctx + 4);
 		var<uint8_t *>(0x24FD258) = ctx;
 		const int32_t target = (*(uint8_t **)(action + 8))[0];
@@ -784,10 +784,10 @@ namespace d191
 		{
 		case 1: SpawnRigs(); break;
 		case 4: BdPlaySE(fxp::sound(P().sounds.start, 0xE3C8A8), 0, 0x80); break;
-		case 5: CharacterLoad(0x22B, MB() + 0x10000); break;
+		case 5: CharacterLoad(0x22B, MB() + own::Offset(0x63F3AB)); break;
 		case 15:
 			if (LoadState() < 0) return 0;
-			QueueTIMUpload(MB() + 0x10000);
+			QueueTIMUpload(MB() + own::Offset(0x63F3AB)); // 0x10000
 			CharacterLoad(0x22C, MB());
 			LinkFlash(ORIG_FlashInTask);
 			break;
@@ -797,7 +797,7 @@ namespace d191
 			break;
 		case 30:
 			if (LoadState() < 0) return 0;
-			CharacterLoad(0x22D, MB() + 0x10000);
+			CharacterLoad(0x22D, MB() + own::Offset(0x63F3AB)); // 0x10000
 			break;
 		case 85:
 			if (LoadState() < 0) return 0;
@@ -831,7 +831,7 @@ namespace d191
 		case 366: BdPlaySummonStream(0x80, 0, 0x60); break;
 		case 405:
 			LinkFlash(ORIG_FlashOutTask);
-			QueueTIMUpload(MB() + 0x10000);
+			QueueTIMUpload(MB() + own::Offset(0x63F3AB)); // 0x10000
 			break;
 		case 406: LinkTask(ORIG_EndTask); break;
 		case 417: BdPlaySE(fxp::sound(P().sounds.end, 0xE3C8B8), 0, 0x80); break;

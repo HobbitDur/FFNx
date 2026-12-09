@@ -1830,7 +1830,7 @@ namespace bio022
 	{
 		uint8_t slot = o->slot;
 		uint8_t *entity = Entity(slot);
-		InitOverlay(&Overlay(), own::R(OVERLAY_A00), (uint8_t *)own::R(OVERLAY_SPRITE), own::R(OVERLAY_VERTS), entity, slot);
+		InitOverlay(&Overlay(), own::R(OVERLAY_A00), (uint8_t *)own::R(OVERLAY_SPRITE), own::Moved(0x89DBF7, OVERLAY_VERTS), entity, slot);
 		o->flags |= 8;
 		entity[0] |= 4;
 		o->phase++;

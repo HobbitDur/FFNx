@@ -92,7 +92,8 @@ namespace burrow301
 	static const uint32_t ORIG_PrimCallback = 0x66DD50;  // not a task: the layout's callback
 	static const uint32_t POOL_Rocks = 0xE14, POOL_Dust = 0x1194;
 	static const uint32_t VERTS = 0x1494;               // magic buffer: blended vertex frames / the body's vertices
-	static const uint32_t ARENA_A = 0x6204, ARENA_B = 0x16204; // magic buffer: packet arenas
+	inline uint32_t ArenaA() { return own::Offset(0x66DA03); } // 0x6204 (magic buffer: packet arenas)
+	inline uint32_t ArenaB() { return own::Offset(0x66DA1D); } // 0x16204
 	static const uint32_t MODEL_Layout = 0x103D46C;      // prim-model layout
 	static const uint32_t MODEL_Rock = 0x103D314;        // prim model
 	static const uint32_t SEQ_Dust = 0x103D118;          // sprite sequence
@@ -940,12 +941,12 @@ namespace burrow301
 		FX_HELD(held_note_root();)
 		if (rn->arena)
 		{
-			PacketCursor() = TexBase() + ARENA_A;
+			PacketCursor() = TexBase() + ArenaA();
 			rn->arena = 0;
 		}
 		else
 		{
-			PacketCursor() = TexBase() + ARENA_B;
+			PacketCursor() = TexBase() + ArenaB();
 			rn->arena = 1;
 		}
 		*(uint8_t *)Caster() |= 0xC;

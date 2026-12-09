@@ -201,11 +201,12 @@ namespace d191
 	// and the glow flicker keep their 15 Hz batches. The effect frame is rebuilt from the
 	// held-frame camera while the timeline (its owner) is alive, into a local (never into
 	// 0x24FBF90); the rig frames and the chimney bone matrix likewise (locals). Packets go to a
-	// private buffer; the morph / model scratch mb+0x37000 is saved and put back.
+	// private buffer; the morph scratch mb+0x37000 and the model's [0xE3C8D8] (the same in the 2013 game) are saved
+	// and put back.
 	// ======================================================================
-	static uint8_t g_held_packets[0x80000];
+	static uint8_t g_held_packets[0x100000];
 	static const uint32_t MORPH_SAVE = 0x10000;
-	static uint8_t g_morph_save[MORPH_SAVE];
+	static uint8_t g_morph_save[MORPH_SAVE], g_model_save[MORPH_SAVE];
 	static uint8_t g_skel_cur[SKEL_MAX], g_skel_next[SKEL_MAX];
 	static Mat4x3 g_held_bone;
 	static Mat4x3 g_held_w[2];
@@ -777,6 +778,8 @@ namespace d191
 		if (h_now != g_h_start) ProjectionH(lerp_i(g_h_start, h_now, num, den));
 		uint8_t *morph = (uint8_t *)(MB() + 0x37000);
 		memcpy(g_morph_save, morph, MORPH_SAVE);
+		uint8_t *model_verts = var<uint8_t *>(0xE3C8D8);
+		memcpy(g_model_save, model_verts, MORPH_SAVE);
 		bool timeline = false;
 		for (TaskNode *t = SubQueue().head; t; t = t->next)
 			if ((uint32_t)t->func == ORIG_TimelineTask) timeline = true;
@@ -842,6 +845,7 @@ namespace d191
 			default: break;
 			}
 		}
+		memcpy(model_verts, g_model_save, MORPH_SAVE);
 		memcpy(morph, g_morph_save, MORPH_SAVE);
 		if (GteH() != h_now) ProjectionH(h_now);
 		Cursor() = cursor;

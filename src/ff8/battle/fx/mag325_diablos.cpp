@@ -253,7 +253,10 @@ namespace d325
 	static_assert(sizeof(BoltSpawnRec) == 0x30, "bolt spawn record is 0x30 bytes");
 
 	// --- model buffer regions ---
-	static const uint32_t MB_MORPH = 0xD94;       // morph / skinning scratch (prim callback, model draws)
+	// FFNx moves two of them on the Remaster: the skinning scratch, and everything from Diablos' second model on (its
+	// first model is bigger), all by the same distance
+	inline uint32_t MbMorph() { return own::Offset(0x654661); }  // 0xD94: morph / skinning scratch (prim callback, model draws)
+	inline uint32_t Data(uint32_t classic) { return classic + (own::Offset(0x654817) - 0x3505C); }
 	static const uint32_t MB_STREAM_STATE = 0x4C14;
 	static const uint32_t MB_PARTICLES = 0x4C5C;  // puffs: 160 x 0x10 / bolts: 0x200 vertices x 0x18
 	static const uint32_t MB_PUFFS_END = 0x565C;
@@ -265,7 +268,7 @@ namespace d325
 	inline uint8_t *E1(TimelineNode *t) { return t->e1; }
 	inline uint8_t *E2(TimelineNode *t) { return t->e2; }
 	inline Mat4x3 &Root(uint8_t *e) { return *(Mat4x3 *)(e + 0x40); }
-	inline uint8_t *Morph() { return ModelBuffer() + MB_MORPH; }
+	inline uint8_t *Morph() { return ModelBuffer() + MbMorph(); }
 	inline uint8_t *ActionData() { return *(uint8_t **)(CastCtx() + 4); }
 	inline int TargetCount() { return ActionData()[0x10]; }
 }
@@ -506,7 +509,7 @@ namespace d325
 		GteSetRotMatrix((Mat4x3 *)w);
 		GteSetTransVector((Mat4x3 *)w);
 		*(int32_t *)(w + 0x3C) = 0x30;
-		*(uint32_t *)(w + 0x20) = (uint32_t)(ModelBuffer() + 0x35F7C);
+		*(uint32_t *)(w + 0x20) = (uint32_t)(ModelBuffer() + Data(0x35F7C));
 		PacketCursor() = RenderPrimModel(w + 0x20, OTBase() + 0x44, 2, PacketCursor());
 		FieldFree(0x78);
 	}
@@ -819,16 +822,16 @@ namespace d325
 				int32_t tt = (int32_t)((e << 12) / 12u);
 				if (e == 0)
 				{
-					t->flip[0] = (uint32_t)(MB + 0x3505C);
-					t->flip[1] = (uint32_t)(MB + 0x3704C);
-					t->flip[2] = (uint32_t)(MB + 0x3505C);
-					t->morph_b[0] = (uint32_t)(MB + 0x3505C);
-					t->morph_b[1] = (uint32_t)(MB + 0x3704C);
-					t->morph_b[2] = (uint32_t)(MB + 0x3505C);
+					t->flip[0] = (uint32_t)(MB + Data(0x3505C));
+					t->flip[1] = (uint32_t)(MB + Data(0x3704C));
+					t->flip[2] = (uint32_t)(MB + Data(0x3505C));
+					t->morph_b[0] = (uint32_t)(MB + Data(0x3505C));
+					t->morph_b[1] = (uint32_t)(MB + Data(0x3704C));
+					t->morph_b[2] = (uint32_t)(MB + Data(0x3505C));
 				}
 				// 30 fps layer: see mag325_diablos_held.inc
 				FX_HELD(held_note_morph(e);)
-				x::MorphPair(0, -0x2000, (int16_t)FarZ(), (uint32_t)(ModelBuffer() + 0x4C244), t->flip, 2, tt, t->morph_b, 2, tt);
+				x::MorphPair(0, -0x2000, (int16_t)FarZ(), (uint32_t)(ModelBuffer() + Data(0x4C244)), t->flip, 2, tt, t->morph_b, 2, tt);
 			}
 		}
 
@@ -842,13 +845,13 @@ namespace d325
 				{
 					if (!Pause())
 					{
-						InitTaskQueuePool(&QueueParticles(), ModelBuffer() + 0x3505C, 0xE8, 0x10);
-						x::SpawnRising(-500, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + 0x4AFAC));
-						x::SpawnRising(-200, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + 0x4BBC4));
-						x::SpawnRising(0, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + 0x4B558));
-						x::SpawnRising(200, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + 0x4BBC4));
-						x::SpawnRising(500, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + 0x4AFAC));
-						for (int k = 0; k < 9; k++) t->flip[k] = (uint32_t)(ModelBuffer() + 0x3903C + 0x1FF0 * k);
+						InitTaskQueuePool(&QueueParticles(), ModelBuffer() + Data(0x3505C), 0xE8, 0x10);
+						x::SpawnRising(-500, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + Data(0x4AFAC)));
+						x::SpawnRising(-200, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + Data(0x4BBC4)));
+						x::SpawnRising(0, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + Data(0x4B558)));
+						x::SpawnRising(200, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + Data(0x4BBC4)));
+						x::SpawnRising(500, -0x212C, FarZ(), -0x80, (uint32_t)(ModelBuffer() + Data(0x4AFAC)));
+						for (int k = 0; k < 9; k++) t->flip[k] = (uint32_t)(ModelBuffer() + Data(0x3903C) + 0x1FF0 * k);
 					}
 					model = t->flip[e % 9];
 				}
@@ -881,7 +884,7 @@ namespace d325
 					if (!Pause())
 					{
 						x::SetAnim(e1, 3);
-						for (int k = 0; k < 13; k++) t->flip[k] = (uint32_t)(ModelBuffer() + 0x3505C + 0x1FF0 * k);
+						for (int k = 0; k < 13; k++) t->flip[k] = (uint32_t)(ModelBuffer() + Data(0x3505C) + 0x1FF0 * k);
 					}
 				}
 				else if (e == 8 && !Pause()) x::SetAnim(e1, 4);
@@ -898,7 +901,7 @@ namespace d325
 			if (e < 0x1E && !Pause()) Root(e1).t[1] += -10;
 			if (e < 0x3C)
 			{
-				if (e == 0) x::Decode((uint32_t)(ModelBuffer() + 0x51D40), t->prim_c, 0x1E8);
+				if (e == 0) x::Decode((uint32_t)(ModelBuffer() + Data(0x51D40)), t->prim_c, 0x1E8);
 				PrimCtx ctx;
 				CtxC(ctx);
 				// 30 fps layer: see mag325_diablos_held.inc
@@ -908,7 +911,7 @@ namespace d325
 				{
 					// 30 fps layer: see mag325_diablos_held.inc
 					FX_HELD(held_note_restart_c(t);)
-					x::Decode((uint32_t)(ModelBuffer() + 0x51D40), t->prim_c, 0x1E8);
+					x::Decode((uint32_t)(ModelBuffer() + Data(0x51D40)), t->prim_c, 0x1E8);
 				}
 			}
 		}
@@ -918,7 +921,7 @@ namespace d325
 			uint32_t e = (uint32_t)((int32_t)t->counter - 0x12A);
 			if (e < 0x1E)
 			{
-				if (e == 0) x::Decode((uint32_t)(ModelBuffer() + 0x4EF8C), t->prim_b, 0x3C8);
+				if (e == 0) x::Decode((uint32_t)(ModelBuffer() + Data(0x4EF8C)), t->prim_b, 0x3C8);
 				PrimCtx ctx;
 				CtxB298(ctx);
 				// 30 fps layer: see mag325_diablos_held.inc
@@ -988,7 +991,7 @@ namespace d325
 			uint32_t e = (uint32_t)((int32_t)t->counter - 0x196);
 			if (e < 0x32)
 			{
-				if (e == 0) x::Decode((uint32_t)(ModelBuffer() + 0x3B4E4), t->prim_b, 0x468);
+				if (e == 0) x::Decode((uint32_t)(ModelBuffer() + Data(0x3B4E4)), t->prim_b, 0x468);
 				PrimCtx ctx;
 				CtxB406(ctx, (int16_t)(e * 4));
 				// 30 fps layer: see mag325_diablos_held.inc
@@ -1029,9 +1032,9 @@ namespace d325
 				else if (e <= 0x114 || (e >= 0x16C && e < 0x17A)) kind = 3;
 				// 30 fps layer: see mag325_diablos_held.inc
 				FX_HELD(held_note_e1(e1, kind);)
-				if (kind == 1) x::DrawStylised(e1, -0x2000, 0x80, 2, ModelBuffer() + MB_MORPH);
-				else if (kind == 2) x::DrawStylised(e1, -0x22BC, 0x80, 0, ModelBuffer() + MB_MORPH);
-				else if (kind == 3) FrameCursor() = x::DrawModel(e1, ModelBuffer() + MB_MORPH, FrameCursor(), ModelDrawMode());
+				if (kind == 1) x::DrawStylised(e1, -0x2000, 0x80, 2, ModelBuffer() + MbMorph());
+				else if (kind == 2) x::DrawStylised(e1, -0x22BC, 0x80, 0, ModelBuffer() + MbMorph());
+				else if (kind == 3) FrameCursor() = x::DrawModel(e1, ModelBuffer() + MbMorph(), FrameCursor(), ModelDrawMode());
 			}
 		}
 
@@ -1043,13 +1046,13 @@ namespace d325
 				if (e == 0)
 				{
 					memcpy(e2 + 0x40, e1 + 0x40, 0x20);
-					x::BindModel(e2, t->sections2, (uint32_t)(ModelBuffer() + 0x31B5C));
+					x::BindModel(e2, t->sections2, (uint32_t)(ModelBuffer() + Data(0x31B5C)));
 					x::SetAnim(e2, 0);
 				}
 				if (!Pause()) x::AdvanceAnim(e2);
 				// 30 fps layer: see mag325_diablos_held.inc
 				FX_HELD(held_note_e2();)
-				FrameCursor() = x::DrawModel(e2, ModelBuffer() + MB_MORPH, FrameCursor(), ModelDrawMode());
+				FrameCursor() = x::DrawModel(e2, ModelBuffer() + MbMorph(), FrameCursor(), ModelDrawMode());
 			}
 		}
 
@@ -1094,7 +1097,7 @@ namespace d325
 				x::Load(0x2D7, (uint32_t)(ModelBuffer() + MB_STREAM), 3);
 				x::Load(0x2D8, (uint32_t)(ModelBuffer() + MB_STREAM), 2);
 				x::Load(0x2D9, (uint32_t)(ModelBuffer() + 0x2185C), 5);
-				x::Load(0x2DA, (uint32_t)(ModelBuffer() + 0x3505C), 5);
+				x::Load(0x2DA, (uint32_t)(ModelBuffer() + Data(0x3505C)), 5);
 				x::Load(0x2DB, (uint32_t)(ModelBuffer() + MB_STREAM), 5);
 				break;
 			case 0x20:
@@ -1126,7 +1129,7 @@ namespace d325
 			case 0xCB:
 				QueueParticles().tail = nullptr;
 				QueueParticles().head = nullptr;
-				x::Load(0x2DE, (uint32_t)(ModelBuffer() + 0x3505C), 5);
+				x::Load(0x2DE, (uint32_t)(ModelBuffer() + Data(0x3505C)), 5);
 				break;
 			case 0xDA:
 			case 0x1D5:
@@ -1137,11 +1140,11 @@ namespace d325
 				if (x::LoadBusy()) return 0;
 				break;
 			case 0x147:
-				x::Load(0x2DF, (uint32_t)(ModelBuffer() + 0x3505C), 5);
+				x::Load(0x2DF, (uint32_t)(ModelBuffer() + Data(0x3505C)), 5);
 				break;
 			case 0x167:
 				if (x::LoadBusy()) return 0;
-				x::TimUpload((uint32_t)(ModelBuffer() + 0x42E54));
+				x::TimUpload((uint32_t)(ModelBuffer() + Data(0x42E54)));
 				x::Load(0x2E0, (uint32_t)(ModelBuffer() + MB_STREAM), 3);
 				break;
 			case 0x1B4:
@@ -1185,9 +1188,9 @@ namespace d325
 					r = x::Rand();
 					int32_t k = (r * 3) >> 15;
 					uint32_t model;
-					if (k == 0) model = (uint32_t)(ModelBuffer() + 0x4AFAC);
-					else if (k == 1) model = (uint32_t)(ModelBuffer() + 0x4B558);
-					else if (k == 2) model = (uint32_t)(ModelBuffer() + 0x4BBC4);
+					if (k == 0) model = (uint32_t)(ModelBuffer() + Data(0x4AFAC));
+					else if (k == 1) model = (uint32_t)(ModelBuffer() + Data(0x4B558));
+					else if (k == 2) model = (uint32_t)(ModelBuffer() + Data(0x4BBC4));
 					else model = *(uint32_t *)v;
 					if (e != 7) x::SpawnRising(v[0], v[1], v[2], -0x80, model);
 				}
@@ -1417,7 +1420,7 @@ namespace d325
 			uint32_t e = (uint32_t)((int32_t)t->counter - 0x1D2);
 			if (e < 8)
 			{
-				if (e == 0) InitTaskQueuePool(&QueueParticles(), ModelBuffer() + 0x3505C, 0xE8, 0x10);
+				if (e == 0) InitTaskQueuePool(&QueueParticles(), ModelBuffer() + Data(0x3505C), 0xE8, 0x10);
 				for (int k = 2; k; k--)
 				{
 					BurstNode *b = (BurstNode *)AddTaskToQueue(&QueueParticles(), own::Fn(ORIG_BurstTask));
@@ -1427,7 +1430,7 @@ namespace d325
 					x::SpawnPosition(e1, (r * (int32_t)nb) >> 15, 0, b->pos);
 					b->shade = -0x100;
 					b->scale = (x::Rand() & 0x7FF) + 0x800;
-					x::Decode((uint32_t)(ModelBuffer() + 0x42620), b->layout, 0xB8);
+					x::Decode((uint32_t)(ModelBuffer() + Data(0x42620)), b->layout, 0xB8);
 				}
 				uint8_t g = (uint8_t)(0x70 - (uint8_t)((uint8_t)e << 4));
 				e1[0x2A] = g;

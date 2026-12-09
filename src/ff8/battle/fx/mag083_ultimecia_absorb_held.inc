@@ -55,7 +55,9 @@ namespace u083
 	static const uint32_t ACTOR_BYTES = 0x2A0;
 	static const uint32_t EMIT_BYTES = 0x6C;
 	static const int MAX_ACTORS = 256;
-	static const uint32_t POLY_STATES = 0x7D00; // the polygon state buffer [0x25CF3F0] (0x209FAB8)
+	// the polygon state buffer [0x25CF3F0] (0x209FAB8): 0x20 bytes each, 1000 in the 2013 game; the Remaster's party
+	// models have up to 3110 polygons (the buffer has room for them: 0x40000 bytes before the next one)
+	static const uint32_t POLY_STATES = 0x20000;
 
 	// the morph destination vertex blocks of an actor system (state +0x22C table, 16 entries)
 	struct VertexBlocks
@@ -111,7 +113,7 @@ namespace u083
 	static int g_nnotes = 0;
 	static uint32_t g_note_tick = 0xFFFFFFFF;
 	static uint32_t g_pkt_start = 0, g_fa_start = 0;
-	static uint8_t g_held_packets[0x40000], g_held_fa[0x60000];
+	static uint8_t g_held_packets[0x80000], g_held_fa[0x60000];
 	// the polygon states after the body pass of each absorption draw of the real tick
 	static const int MAX_ABSORB = 2;
 	alignas(4) static uint8_t g_absorb_body[MAX_ABSORB][POLY_STATES];

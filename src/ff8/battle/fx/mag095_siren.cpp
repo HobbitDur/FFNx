@@ -321,29 +321,29 @@ namespace act
 		x::MAG_007_sub_8DCC00(R(0x258FB88), 0x16C);
 		uint32_t tab = U32(R(0x258EAA0), 0);
 		uint32_t cur = U32(R(0x258FB74), 0);
-		const uint32_t edx = 0x19F1018;
+		const uint32_t edx = own::Offset(0x73A29F); // 0x19F1018 (FFNx moves the files on the Remaster)
 		U32(tab, 0x100) = cur;
 		cur += 0xA000;
 		U32(R(0x258FB74), 0) = cur;
-		const uint32_t ecx = 0x19D1018;
+		const uint32_t ecx = own::Offset(0x73A2B9); // 0x19D1018
 		U32(tab, 0x114) = ecx; // creature model container (bound in cut 3)
 		U32(tab, 0x118) = ecx;
 		U32(tab, 0x11C) = ecx;
 		U32(tab, 0x120) = ecx;
 		U32(tab, 0x104) = ecx;
-		U32(tab, 0x108) = 0x19DFCC4;
+		U32(tab, 0x108) = own::Offset(0x73A2E1); // 0x19DFCC4
 		U32(tab, 0x10C) = edx;
 		U32(tab, 0x110) = ecx;
 		U32(tab, 0x124) = ecx;
 		U32(tab, 0x128) = edx;
-		U32(tab, 0x12C) = 0x19E10F8;
-		U32(tab, 0x130) = 0x19EBF30;
-		U32(tab, 0x134) = 0x19ED200;
-		U32(tab, 0x138) = 0x19EE4D0;
-		U32(tab, 0x13C) = 0x19F19BC;
+		U32(tab, 0x12C) = own::Offset(0x73A303); // 0x19E10F8
+		U32(tab, 0x130) = own::Offset(0x73A30D); // 0x19EBF30
+		U32(tab, 0x134) = own::Offset(0x73A317); // 0x19ED200
+		U32(tab, 0x138) = own::Offset(0x73A321); // 0x19EE4D0
+		U32(tab, 0x13C) = own::Offset(0x73A32B); // 0x19F19BC
 		U32(tab, 0x140) = ecx;
-		U32(tab, 0x144) = 0x19E0F58;
-		U32(tab, 0x148) = 0x19E1028;
+		U32(tab, 0x144) = own::Offset(0x73A33B); // 0x19E0F58
+		U32(tab, 0x148) = own::Offset(0x73A345); // 0x19E1028
 		U32(tab, 0x14C) = ecx;
 		U32(tab, 0x150) = ecx;
 		U32(tab, 0x154) = ecx;
@@ -5042,7 +5042,7 @@ namespace act
 		if ((U8(node, 0x26) & 4) == 0)
 		{
 			uint32_t cur = MEM<uint32_t>(0x1d8e054);
-			MEM<uint32_t>(0x1d8e054) = a_746C10(node, R(0x258BFB0), cur);   // DRAW
+			MEM<uint32_t>(0x1d8e054) = a_746C10(node, Moved(0x746BC3, 0x258BFB0), cur);   // DRAW
 		}
 		U16(node, 0x24) = (uint16_t)(U16(node, 0x24) + 1);
 		if ((U8(node, 0x26) & 1) != 0 && U8(node, 0x28) == 0)
