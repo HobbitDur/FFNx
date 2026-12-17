@@ -85,8 +85,9 @@ namespace seqframe
 	}
 
 	// frame `frame` of seq as a one-frame sequence in out_seq (SEQ_BYTES; frame index 0), num / den of the way to the next frame when
-	// step; false when the frame does not read as one the held draw can rebuild (more than MAX_PRIMS prims)
-	inline bool BuildFrame(uint8_t *out_seq, const uint8_t *seq, int frame, bool step, int num, int den)
+	// step; false when the frame does not read as one the held draw can rebuild (more than MAX_PRIMS prims). fade false: the
+	// prims a frame switch replaces keep frame N's picture instead of cross-fading (stacked draws, fx_sprite_held.inc)
+	inline bool BuildFrame(uint8_t *out_seq, const uint8_t *seq, int frame, bool step, int num, int den, bool fade = true)
 	{
 		if (!seq || frame < 0 || frame > 0x4000) return false;
 		const uint16_t *offs = (const uint16_t *)(seq + 0xA);
@@ -105,7 +106,7 @@ namespace seqframe
 			if (nb <= MAX_PRIMS)
 			{
 				B = (const SeqPrim *)(seq + (uint16_t)next + 4);
-				xfade = CROSS_FADE && (ca >> 31) == (cb >> 31); // same draw-mode flag (the extra draw-mode prims)
+				xfade = CROSS_FADE && fade && (ca >> 31) == (cb >> 31); // same draw-mode flag (the extra draw-mode prims)
 			}
 			else nb = 0;
 		}

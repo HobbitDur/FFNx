@@ -29,7 +29,9 @@
 //     num / den. Every prim of the table's 32 sequences is semi-transparent, modulated and additive (tpage mode 1), so the
 //     two draws add up to exactly the in-between light (a modulated prim's colour scales linearly with its intensity).
 //     Only for prims that are not (mode 0 / raw / opaque) and between two frames whose draw-mode flags differ is frame
-//     N's picture kept.
+//     N's picture kept. So is it for a stack: a sequence that spawns the same sprite several times at once on an entity
+//     (Fastitocalon's sand, c0m021 sequence 14: 10 x table entry 3) adds up far over white, where two halves do not
+//     average but show both pictures in full - each held frame was brighter than the ticks around it, the sand flickered.
 // At fraction 0 (and on a paused tick, and on the last frame) the held draw is frame N exactly. The camera: the real tick
 // drew with the view of its frame; TransformCameraByShadowRotation loads the view matrix 0x1D97778 again, which on a held
 // frame is the frame gate's in-between camera, and the projection registers (screen offset, H = field of view, depth
@@ -172,6 +174,20 @@ namespace sprite
 		return nullptr;
 	}
 
+	// one of STACK_MIN or more draws of the tick that show the same frame of the same sequence on the same entity
+	static const int STACK_MIN = 3;
+	static bool Stacked(const Rec *r)
+	{
+		const SpriteNode *a = (const SpriteNode *)r->copy;
+		int n = 0;
+		for (int i = 0; i < g_nrec; i++)
+		{
+			const SpriteNode *b = (const SpriteNode *)g_rec[i].copy;
+			if (g_rec[i].orig == r->orig && b->source == a->source && b->seq == a->seq && b->frame == a->frame && ++n >= STACK_MIN) return true;
+		}
+		return false;
+	}
+
 	// the node of `orig` drawn at num/den of the way to its next tick (see the top of this file)
 	static bool HeldDraw(uint32_t orig, const void *node, int num, int den)
 	{
@@ -182,7 +198,7 @@ namespace sprite
 		memcpy(&a, r->copy, sizeof(a));
 		const bool shared = orig == ORIG_SharedSprite;
 		// the next tick draws the next frame unless this one ran paused (draw only)
-		if (!BuildFrame(g_seq, shared ? SharedSequence() : a.seq, a.frame, !r->paused, num, den)) return false;
+		if (!BuildFrame(g_seq, shared ? SharedSequence() : a.seq, a.frame, !r->paused, num, den, !Stacked(r))) return false;
 		if (g_held_tick != g_eq_tick || g_held_num != num)
 		{
 			g_held_tick = g_eq_tick;
