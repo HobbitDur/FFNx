@@ -4939,11 +4939,36 @@ static bool ff8_bgate_fx_held_camera(int16_t world[3], int16_t lookat[3])
 	return ok;
 }
 
+// PROJECTION LEFT BY THE EFFECT'S TICK, on a camera cut. An effect tick can set the GTE projection distance itself (the GF
+// engine ends every tick with Call_Bs_parseCamera2(field of view): ParseCamera2 0x56CD00), and what the battle draws
+// after the effect in the same frame (the stage) is projected with it. On the tick that cuts to a new shot with another
+// field of view, the real frame shows the old view through the new field of view (Ifrit's cut to the sky: the old shot
+// zoomed 512/288). The held frames of a cut hold that real frame (the camera words and the field of view of C[N-1]), but
+// they started from the old projection and the held draw puts the GTE back as it found it: the stage went back to the
+// old zoom for one frame, then the new shot (a flash). So the projection the real tick left is noted, and on the held
+// frames of a cut it is set again after the effect's turn, as the real frame had it.
+static bool ff8_bgate_fx_tick_h_set = false; // the last real effect tick changed the GTE projection
+static int32_t ff8_bgate_fx_tick_h = 0;      // ... to this value (GTE control register 26, H)
+
 int __cdecl ff8_bgate_effect_tick_gate(void *effect_ctx)
 {
 	ff8_bgate_R = &ff8_bgate_rec_fx;
+	int32_t *gte_h = (int32_t *)(0x1CA927C + 26 * 4);
+	const int32_t h_before = *gte_h;
 	// 1 on held frames: still running (don't let the caller clear the effect pointer)
 	int r = ff8_bgate_gate_tick(effect_ctx, ff8_bgate_effect_tick_orig, 1);
+	if (ff8_bgate_phase == 0)
+	{
+		ff8_bgate_fx_tick_h_set = *gte_h != h_before;
+		ff8_bgate_fx_tick_h = *gte_h;
+	}
+	else if (ff8_bgate_cut_hold() && ff8_bgate_fx_tick_h_set)
+	{
+		if (ff8_battle_fx_held_check && *gte_h != ff8_bgate_fx_tick_h)
+			ffnx_info("30fps cut: effect %d held frame f=%u, projection %d -> %d (the real tick's)\n",
+				*(int *)0x1D99A68 + 1, ff8_bgate_frame_no, *gte_h, ff8_bgate_fx_tick_h);
+		*gte_h = ff8_bgate_fx_tick_h;
+	}
 	if (r == 0 && ff8_bgate_phase == 0 && !ff8_bgate_fx_bypass && ff8_bgate_n > 1)
 	{
 		// finished: the pointer stays set through the held frames of this tick (the empty queue is not run again: held
