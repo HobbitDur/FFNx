@@ -828,9 +828,11 @@ static void ff8_bgate_pose_lookahead(void *header, void *anim_cmd, int k, int di
 	ff8_bgate_pose_blend(header, sk, nb, cur, cur_scaled, next, next_scaled, k, div);
 }
 
-// The in-between pose of cur and next at k / div (fraction 1 = next exactly, its flag and spelling), bone matrices built from
+// The angle blend (each bone's three angles blended as numbers, rounded to whole units): the fallback of
+// ff8_bgate_pose_blend below when a bone turns too far in one step for its matrices to be blended.
+// Former comment: the in-between pose of cur and next at k / div (fraction 1 = next exactly, its flag and spelling), bone matrices built from
 // it, then the real pose values put back (cur, its flag). Shared by the look-ahead above and pose_midpoint_to.
-static void ff8_bgate_pose_blend(void *header, uint8_t *sk, int nb, const ff8_bgate_pose_t &cur, bool cur_scaled, const ff8_bgate_pose_t &next, bool next_scaled, int k, int div)
+static void ff8_bgate_pose_blend_euler(void *header, uint8_t *sk, int nb, const ff8_bgate_pose_t &cur, bool cur_scaled, const ff8_bgate_pose_t &next, bool next_scaled, int k, int div)
 {
 	static ff8_bgate_pose_t mid;
 	const uint8_t flag_save = sk[1];
@@ -877,6 +879,134 @@ static void ff8_bgate_pose_blend(void *header, uint8_t *sk, int nb, const ff8_bg
 	((void(__cdecl *)(void *))0x508C90)(header); // BattleModel_BuildBoneMatricesFromPose
 	sk[1] = flag_save;
 	ff8_bgate_pose_write(sk, nb, true, cur);
+}
+
+// The in-between pose of cur and next at k / div (fraction 1 = next exactly, its flag and spelling): bone matrices
+// built, then the real pose values put back (cur, its flag). Shared by the look-ahead above and pose_midpoint(_to).
+// A bone's angles are whole units (4096 = one turn): the half of an odd step is not one, and blending each angle as a
+// number rounds every bone of a chain its own way. On a slow idle (1-3 units a step) those roundings do not cancel
+// down a leg, and a planted foot left its place by about a thousandth of the body's height on every in-between
+// frame: under Slow (and at 60 fps) the feet trembled at 15 Hz. So the in-between is built from the bone matrices of
+// the two real poses, each built by the game itself (BattleModel_BuildBoneMatricesFromPose, exact): each bone's
+// rotation blended (matrices averaged with their column lengths, the per-bone scales, taken apart and the rotation
+// made orthonormal again) and each bone's place blended along its two real places, plus the arc its blended parents
+// add (see below). No angle is rounded.
+// A bone that turns more than 90 degrees in one step (a spin read at the data rate) has no meaningful matrix average:
+// then the whole pose falls back on the angle blend.
+static int32_t ff8_bgate_pm_c[FF8_BGATE_POSE_BONES][8], ff8_bgate_pm_n[FF8_BGATE_POSE_BONES][8];
+
+static void ff8_bgate_pose_matrices_save(const uint8_t *sk, int nb, int32_t (*m)[8])
+{
+	for (int b = 0; b < nb; b++)
+	{
+		const uint8_t *bone = sk + 16 + 48 * b;
+		const int16_t *r = (const int16_t *)(bone + 16);
+		for (int i = 0; i < 9; i++) ((int16_t *)m[b])[i] = r[i];
+		const int32_t *t = (const int32_t *)(bone + 36);
+		m[b][5] = t[0]; m[b][6] = t[1]; m[b][7] = t[2];
+	}
+}
+
+static void ff8_bgate_pose_blend(void *header, uint8_t *sk, int nb, const ff8_bgate_pose_t &cur, bool cur_scaled, const ff8_bgate_pose_t &next, bool next_scaled, int k, int div)
+{
+	if (k >= div || nb <= 0)
+	{
+		ff8_bgate_pose_blend_euler(header, sk, nb, cur, cur_scaled, next, next_scaled, k, div);
+		return;
+	}
+	const uint8_t flag_save = sk[1];
+	typedef void(__cdecl *build_t)(void *);
+	const build_t build = (build_t)0x508C90; // BattleModel_BuildBoneMatricesFromPose
+	sk[1] = (uint8_t)((flag_save & ~1) | (next_scaled ? 1 : 0));
+	ff8_bgate_pose_write(sk, nb, true, next);
+	build(header);
+	ff8_bgate_pose_matrices_save(sk, nb, ff8_bgate_pm_n);
+	sk[1] = (uint8_t)((flag_save & ~1) | (cur_scaled ? 1 : 0));
+	ff8_bgate_pose_write(sk, nb, true, cur);
+	build(header);
+	ff8_bgate_pose_matrices_save(sk, nb, ff8_bgate_pm_c);
+	sk[1] = flag_save;
+	const double w = (double)k / (double)div;
+	static double mid[FF8_BGATE_POSE_BONES][3][3];
+	for (int b = 0; b < nb; b++)
+	{
+		const int16_t *mc = (const int16_t *)ff8_bgate_pm_c[b], *mn = (const int16_t *)ff8_bgate_pm_n[b];
+		double rc[3][3], rn[3][3], len[3], dot = 0.0;
+		for (int j = 0; j < 3; j++)
+		{
+			double lc = 0.0, ln = 0.0;
+			for (int i = 0; i < 3; i++) { lc += (double)mc[3 * i + j] * mc[3 * i + j]; ln += (double)mn[3 * i + j] * mn[3 * i + j]; }
+			lc = sqrt(lc); ln = sqrt(ln);
+			if (lc < 1.0 || ln < 1.0)
+			{
+				ff8_bgate_pose_blend_euler(header, sk, nb, cur, cur_scaled, next, next_scaled, k, div); // a squashed bone
+				return;
+			}
+			for (int i = 0; i < 3; i++) { rc[i][j] = mc[3 * i + j] / lc; rn[i][j] = mn[3 * i + j] / ln; }
+			len[j] = lc + (ln - lc) * w;
+		}
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) dot += rc[i][j] * rn[i][j]; // trace(Rc^T Rn) = 1 + 2 cos(turn)
+		if (dot < 1.0) // the bone turns more than 90 degrees in this step
+		{
+			ff8_bgate_pose_blend_euler(header, sk, nb, cur, cur_scaled, next, next_scaled, k, div);
+			return;
+		}
+		double r[3][3];
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) r[i][j] = rc[i][j] + (rn[i][j] - rc[i][j]) * w;
+		// polar decomposition by Newton steps: R := (R + R^-T) / 2 converges to the nearest rotation
+		for (int it = 0; it < 6; it++)
+		{
+			const double c00 = r[1][1] * r[2][2] - r[1][2] * r[2][1], c01 = r[1][2] * r[2][0] - r[1][0] * r[2][2], c02 = r[1][0] * r[2][1] - r[1][1] * r[2][0];
+			const double c10 = r[0][2] * r[2][1] - r[0][1] * r[2][2], c11 = r[0][0] * r[2][2] - r[0][2] * r[2][0], c12 = r[0][1] * r[2][0] - r[0][0] * r[2][1];
+			const double c20 = r[0][1] * r[1][2] - r[0][2] * r[1][1], c21 = r[0][2] * r[1][0] - r[0][0] * r[1][2], c22 = r[0][0] * r[1][1] - r[0][1] * r[1][0];
+			const double det = r[0][0] * c00 + r[0][1] * c01 + r[0][2] * c02; // R^-T = cofactor matrix / det
+			if (det < 1e-6)
+			{
+				ff8_bgate_pose_blend_euler(header, sk, nb, cur, cur_scaled, next, next_scaled, k, div);
+				return;
+			}
+			const double c[3][3] = { { c00, c01, c02 }, { c10, c11, c12 }, { c20, c21, c22 } };
+			for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) r[i][j] = 0.5 * (r[i][j] + c[i][j] / det);
+		}
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) mid[b][i][j] = r[i][j] * len[j];
+	}
+	// each bone's place: the blend of its two real places (as the game built them, exact), plus how far the arc of the
+	// blended rotations takes it from that straight line. The arc term compares three chains built the same way (parent
+	// place + parent matrix x (0, 0, parent length), in doubles: the two real ones and the blended one), so the way the
+	// game rounds its own chain cancels out of it: a bone that does not turn stays exactly on the line between its two
+	// places (a planted foot keeps its place), a limb that swings keeps its length.
+	static double chain_c[FF8_BGATE_POSE_BONES][3], chain_n[FF8_BGATE_POSE_BONES][3], chain_m[FF8_BGATE_POSE_BONES][3];
+	for (int b = 0; b < nb; b++)
+	{
+		const int16_t parent = *(const int16_t *)(sk + 16 + 48 * b);
+		if (parent < 0 || parent >= b)
+		{
+			for (int a = 0; a < 3; a++) chain_c[b][a] = chain_n[b][a] = chain_m[b][a] = 0.0;
+			continue;
+		}
+		const double len = *(const int16_t *)(sk + 16 + 48 * parent + 2) / 4096.0; // the parent bone's length, along its z
+		const int16_t *pc = (const int16_t *)ff8_bgate_pm_c[parent], *pn = (const int16_t *)ff8_bgate_pm_n[parent];
+		for (int a = 0; a < 3; a++)
+		{
+			chain_c[b][a] = chain_c[parent][a] + pc[3 * a + 2] * len;
+			chain_n[b][a] = chain_n[parent][a] + pn[3 * a + 2] * len;
+			chain_m[b][a] = chain_m[parent][a] + mid[parent][a][2] * len;
+		}
+	}
+	for (int b = 0; b < nb; b++)
+	{
+		uint8_t *bone = sk + 16 + 48 * b;
+		int16_t *rm = (int16_t *)(bone + 16);
+		int32_t *t = (int32_t *)(bone + 36);
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) rm[3 * i + j] = (int16_t)lround(mid[b][i][j]);
+		for (int a = 0; a < 3; a++)
+		{
+			const double line = ff8_bgate_pm_c[b][5 + a] + (ff8_bgate_pm_n[b][5 + a] - ff8_bgate_pm_c[b][5 + a]) * w;
+			const double arc = chain_m[b][a] - (chain_c[b][a] + (chain_n[b][a] - chain_c[b][a]) * w);
+			t[a] = (int32_t)lround(line + arc);
+		}
+	}
+	ff8_bgate_pose_write(sk, nb, true, cur); // the real pose values back (cur, its flag): the next read adds to them
 }
 
 
