@@ -588,7 +588,10 @@ namespace gfc
 	}
 
 	static const int32_t CUT_POS = 0x2000;   // outPos / translation jump treated as a cut
-	static const int32_t CUT_ANGLE = 0x7FFF; // outAngle (int16 wrap is the shortest way)
+	// outAngle (int16 wrap is the shortest way). A turn of more than ~157 degrees in one tick has no
+	// readable in-between: at 15 fps the two poses alternate (Eden's arcs, flipping half a turn per tick,
+	// look still), a 90 degree in-between makes them flicker. Such a step holds this tick's angle.
+	static const int32_t CUT_ANGLE = 0x7000;
 	static const int32_t CUT_MAT = 0x7FFF;
 
 	// rotation part of a matrix node at the in-between: the node matrices are rotations with a
@@ -645,6 +648,7 @@ namespace gfc
 			if (cs < -1) cs = -1;
 			double th = acos(cs), ax[3];
 			if (th < 1e-6) return false;    // no rotation: the element-wise blend is exact
+			if (th > 2.75) return true;     // about a half turn (CUT_ANGLE): the held frame keeps this tick's rotation
 			double sn = sin(th);
 			if (sn > 1e-3)
 			{
