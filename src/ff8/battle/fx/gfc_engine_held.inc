@@ -696,6 +696,17 @@ namespace gfc
 		for (int k = 0; k < 3; k++) m.t[k] = mix32(m.t[k], n.t[k], num, den, 0x100000);
 	}
 
+	// a matrix node whose translation moves more than CUT_POS between the two ticks
+	static bool NodeJumps(const Mat4x3 &a, const Mat4x3 &b)
+	{
+		for (int k = 0; k < 3; k++)
+		{
+			const int64_t d = (int64_t)b.t[k] - a.t[k];
+			if (d > CUT_POS || d < -CUT_POS) return true;
+		}
+		return false;
+	}
+
 	// bones interpolated by the current held draw (held_bone_ends)
 	static uint8_t g_mixed[128];
 
@@ -708,6 +719,22 @@ namespace gfc
 		static uint8_t alive[128];
 		memset(alive, 0, sizeof(alive));
 		for (int k = 0; k < 256 && ORDER()[k] != 0xFF; k++) alive[ORDER()[k] & 0x7F] = 1;
+		// every bone's outPos on this tick and on the tick before (the step that led here)
+		static uint32_t snap_tick = 0xFFFFFFFF;
+		static int16_t snap[128][3], prev[128][3];
+		static uint16_t snap_id[128], prev_id[128];
+		if (g_real_tick != snap_tick)
+		{
+			const bool next = g_real_tick == snap_tick + 1;
+			for (uint32_t i = 0; i < 128; i++)
+			{
+				prev_id[i] = next ? snap_id[i] : 0xFFFF;
+				for (int k = 0; k < 3; k++) prev[i][k] = snap[i][k];
+				snap_id[i] = i < nb ? U16(bones + 0x100 * i, 0x12) : 0xFFFF;
+				for (int k = 0; k < 3; k++) snap[i][k] = i < nb ? S16(bones + 0x100 * i, 0x94 + 2 * k) : 0;
+			}
+			snap_tick = g_real_tick;
+		}
 		for (uint32_t i = 0; i < nb; i++)
 		{
 			uint8_t *b = bones + 0x100 * i;
@@ -717,10 +744,22 @@ namespace gfc
 			// real tick's one ends there), not a move
 			if (p.draw == 5 && p.sprite != U32(b, 0xD0)) continue;
 			g_mixed[i] = 1;
+			// A value that starts again: outPos turning back on the next tick by far more than its last
+			// step (more than 4 times it, plus 16) is a reset, not a move: it holds this tick's value,
+			// as a jump over CUT_POS does. Leviathan's wave pulse (a bone whose outPos counts 0..255 as
+			// a scale and starts again at 0) swelled for one frame at the half-way value.
+			bool reset = false;
+			if (num < den && prev_id[i] == U16(b, 0x12))
+				for (int k = 0; k < 3; k++)
+				{
+					const int32_t a = S16(b, 0x94 + 2 * k);
+					const int32_t dn = (int16_t)(p.pos[k] - a), dp = (int16_t)(a - prev[i][k]);
+					if (((dn < 0 && dp > 0) || (dn > 0 && dp < 0)) && abs(dn) > 4 * abs(dp) + 16) reset = true;
+				}
 			for (int k = 0; k < 3; k++)
 			{
 				S16(b, 0x8C + 2 * k) = mix16(S16(b, 0x8C + 2 * k), p.ang[k], num, den, CUT_ANGLE);
-				S16(b, 0x94 + 2 * k) = mix16(S16(b, 0x94 + 2 * k), p.pos[k], num, den, CUT_POS);
+				if (!reset) S16(b, 0x94 + 2 * k) = mix16(S16(b, 0x94 + 2 * k), p.pos[k], num, den, CUT_POS);
 			}
 			uint32_t c0 = U32(b, 0xCC), c1 = p.colour;
 			if ((c0 & 0xFF000000) == (c1 & 0xFF000000))
@@ -734,9 +773,12 @@ namespace gfc
 				U32(b, 0xCC) = c;
 			}
 		}
-		// matrix nodes: same key on both ticks (slot 0 = camera matrix, always)
+		// matrix nodes: same key on both ticks (slot 0 = camera matrix, always). A node that moves more
+		// than CUT_POS in one tick keeps this tick's matrix, as a bone's outPos does: Bahamut's cloud
+		// clusters, which start again at the far end once they passed the camera, were drawn half-way
+		// back, right in front of the camera, for one frame.
 		for (int k = 0; k < 64; k++)
-			if (k == 0 || (NODEKEYS()[k] != 0 && NODEKEYS()[k] == g_pred.keys[k]))
+			if (k == 0 || (NODEKEYS()[k] != 0 && NODEKEYS()[k] == g_pred.keys[k] && !NodeJumps(NODEMAT()[k], g_pred.node[k])))
 				MixMatrix(NODEMAT()[k], g_pred.node[k], num, den);
 		// light sets (5 slots fit before the billboard matrices) and billboard matrices
 		for (int s = 0; s < 5; s++)
