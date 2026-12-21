@@ -539,12 +539,13 @@ static const int16_t ff8_bgate_gb_late = 5;  // first units of the window that a
 // game's window (HitWindowEnd[k], 1/60 s units); a press there shows about 50 ms later. The table holds, per hit, the
 // elapsed span of that window where a press is critical (s..n, elapsed of the game's window); a hit beyond it gets the
 // window from its animation's start to the end of its cut, the cut coming 4 * (2 - lead) units after the animation
-// (lead: the effect's HitLeadTicks). A hit whose damage shows a fixed 10 frames after its animation starts (Griever's,
-// the junctioned Ultimecia's, the final form's last) ends by elapsed 32, before it shows. HitWindowEnd[k] moves so that
+// (lead: the effect's HitLeadTicks). A hit whose damage shows a fixed 10 frames after its animation starts (Jumbo
+// Cactuar's, Griever's, the junctioned Ultimecia's, the final form's last) ends by elapsed 32, before it shows. Jumbo
+// Cactuar's hits come 12 frames apart, closer than a window lasts: the game's windows overlap (its "window open" flag
+// stays up from one to the next), their critical spans do not. HitWindowEnd[k] moves so that
 // the game closes the window and applies the hit at n, and the DLL decides itself whether a press is critical (the
 // game's own rule is elapsed >= 15 of the window). Cronos's anim sets show each hit's damage (B7) after its window
-// ends. Effect 341 (Jumbo Cactuar, whose sequence plays two hit animations in some windows) keeps the game's
-// windows.
+// ends.
 struct ff8_bgate_renzo_effect
 {
 	int effect;             // battle_magic_id + 1
@@ -566,6 +567,7 @@ static const ff8_bgate_renzo_effect ff8_bgate_renzo_effects[] = {
 	{337, 0xCAB8C0, 6, {{11, 30}, {15, 30}, {11, 30}, {19, 30}, {11, 30}, {19, 30}}}, // Sorceress
 	{339, 0xCA4AB0, 6, {{23, 34}, {15, 34}, {19, 34}, {23, 30}, {15, 34}, {11, 30}}}, // Adel
 	{340, 0xC9DC40, 7, {{15, 30}, {11, 30}, {15, 30}, {11, 30}, {15, 30}, {15, 30}, {11, 30}}}, // Ultimecia, final form
+	{341, 0xC96E30, 7, {{19, 32}, {23, 32}, {23, 32}, {23, 32}, {15, 32}, {23, 32}, {23, 32}}}, // Jumbo Cactuar
 	{342, 0xC8FFC0, 8, {{23, 30}, {11, 30}, {15, 30}, {11, 30}, {15, 30}, {11, 30}, {11, 30}, {11, 30}}}, // Ultimecia junctioned with Griever
 	{343, 0xC891C0, 5, {{11, 30}, {11, 30}, {23, 30}, {11, 30}, {23, 30}}}, // Griever
 };
