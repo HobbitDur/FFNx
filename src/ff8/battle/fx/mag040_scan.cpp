@@ -2105,6 +2105,8 @@ namespace scan040
 			F<uint32_t>(e, 0x20) = F<uint32_t>(ent, 0x20);
 			memcpy(e + 0x40, ent + 0x40, 0x20);
 		}
+		// 30 fps layer: see mag040_scan_held.inc
+		FX_HELD(held_note_viewer(ent);)
 	}
 
 	// sub_8506F0: the scanned entities' angles and positions back

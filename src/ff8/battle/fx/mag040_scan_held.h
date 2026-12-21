@@ -30,6 +30,7 @@ namespace scan040
 	static void held_note_root(const RootNode *r);
 	static void held_note(uint32_t kind, const void *node);
 	static void held_note_camera(const CtlNode *n);
+	static void held_note_viewer(uint8_t *ent);
 }
 	static void register_mag040_held();
 }

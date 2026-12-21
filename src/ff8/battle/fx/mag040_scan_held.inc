@@ -303,6 +303,45 @@ namespace scan040
 	}
 
 	// the camera of the next tick on a copy of the camera state (pure math), then half way
+	// The viewer (0x84F860) turns the scanned target about its centre and writes, every tick, the
+	// translation of its matrix itself (+0x54.. = its position, after the entity task's rebuild of
+	// the frame before, which the real frame then draws). A held frame runs no tick: the target was
+	// drawn with the rebuild's matrix instead (position + state offset): every other frame, off to
+	// one side and nearer (Quistis scanning herself). So the held frame lists it (fx_held.h
+	// HeldEntity): rotation at the in-between of its fields, translation half way from the one this
+	// tick wrote toward the next tick's (extrapolated from the last step: the turn is steady; a step
+	// over 0x200 holds).
+	static uint32_t g_view_tick = 0xFFFFFFFF;
+	static uint8_t *g_view_ent = nullptr;
+	static int32_t g_view_pos[3], g_view_prev[3];
+	static bool g_view_prev_ok = false;
+
+	static void held_note_viewer(uint8_t *ent)
+	{
+		const bool chain = g_view_ent == ent && g_view_tick + 1 == g_real_tick;
+		for (int k = 0; k < 3; k++)
+		{
+			g_view_prev[k] = g_view_pos[k];
+			g_view_pos[k] = F<int32_t>(ent, 0x54 + 4 * k);
+		}
+		g_view_prev_ok = chain;
+		g_view_ent = ent;
+		g_view_tick = g_real_tick;
+	}
+
+	static int HeldEntities(HeldEntity *out, int max)
+	{
+		if (max < 1 || g_view_tick != g_real_tick || g_view_ent == nullptr) return 0;
+		held_entity_init(out[0], g_view_ent);
+		for (int k = 0; k < 3; k++)
+		{
+			const int32_t step = g_view_prev_ok ? g_view_pos[k] - g_view_prev[k] : 0x7FFFFFFF;
+			if (step > 0x200 || step < -0x200) held_entity_direct_hold(out[0], 9 + k, g_view_pos[k]);
+			else held_entity_direct(out[0], 9 + k, g_view_pos[k], g_view_pos[k] + step);
+		}
+		return 1;
+	}
+
 	static bool HeldCamera(int num, int den, int16_t world[3], int16_t lookat[3])
 	{
 		if (g_cam_tick != g_real_tick) return false;
@@ -358,5 +397,6 @@ namespace scan040
 		mark_held(ORIG_AltBoard);
 		register_module_held(40, HeldReady, HeldFrame);
 		register_module_camera(40, HeldCamera);
+		register_module_entity(40, HeldEntities);
 	}
 }
