@@ -696,7 +696,8 @@ unsigned char __cdecl ff8_bgate_renzo_hook()
 // + 16) + 88 and "Trigger!" when the window is active and elapsed + 5 >= 12. For the moved Renzokuken windows, both are
 // drawn GB_BAR_LEAD units ahead (they show about that late): each block's front edge reaches the box's right line
 // (x 88) when R1 becomes critical and its left line (x 44) when it stops, whatever the window's length (the game's
-// speed outside), and "Trigger!" shows while the block of the current window is in the box.
+// speed outside), and "Trigger!" shows while the block of the current window is in the box, from one frame (2 units)
+// before it enters: a press reacting to it within a frame is critical.
 static unsigned int *(__cdecl *ff8_bgate_renzo_draw_orig)(int *, int) = nullptr;
 static uint32_t ff8_bgate_renzo_draw_ri = 0;
 
@@ -724,7 +725,7 @@ unsigned int *__cdecl ff8_bgate_renzo_draw_hook(int *ot, int prim)
 		if (hit >= 0 && hit < windows)
 		{
 			const int e = saved_elapsed + (ff8_bgate_gb_n[hit] - 27) + ff8_bgate_gb_bar_lead; // of the game's window
-			show = e >= ff8_bgate_gb_s[hit] && e <= ff8_bgate_gb_n[hit];
+			show = e + 2 >= ff8_bgate_gb_s[hit] && e <= ff8_bgate_gb_n[hit]; // one frame early: a press reacting to it lands in the window
 		}
 		*elapsed = show ? 12 : 0;
 	}
