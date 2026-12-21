@@ -531,7 +531,47 @@ static uint32_t ff8_bgate_renzo_latches = 0;
 // attack to the next with the parity of a global count).
 static const int16_t ff8_bgate_gb_shift = 4; // clock units (1/60 s)
 static const int16_t ff8_bgate_gb_late = 5;  // first units of the window that are not critical
-static bool ff8_bgate_gb_plain = false;
+// Squall's Renzokuken (AB 01, trigger bar): each hit's critical R1 window is Squall's downswing, from the moment the
+// raised gunblade starts coming down to the end of the cut it leaves on the monster, on screen. The windows were set
+// from AutoTest traces of every Renzokuken (2026-12-21): the gunblade's base and tip each effect tick (the effect's trail
+// ring), the swing being the run of fast blade rotation around the strike (40 % of its peak or more, at most 333 ms
+// with the cut), the cut the effect's SlashTask (lit 133 ms). Every effect starts hit animation k at elapsed 19 of the
+// game's window (HitWindowEnd[k], 1/60 s units); a press there shows about 50 ms later. The table holds, per hit, the
+// elapsed span of that window where a press is critical (s..n, elapsed of the game's window); a hit beyond it (effect
+// 340, whose battle the tests could not start) gets the window from its animation's start to the end of its cut, the
+// cut coming 4 * (2 - lead) units after the animation (lead: the effect's HitLeadTicks). HitWindowEnd[k] moves so that
+// the game closes the window and applies the hit at n, and the DLL decides itself whether a press is critical (the
+// game's own rule is elapsed >= 15 of the window). Cronos's anim sets show each hit's damage (B7) after its window
+// ends. Effects 341-343 (Jumbo Cactuar and the final boss's forms, whose sequences do not follow the windows) keep the
+// game's windows.
+struct ff8_bgate_renzo_effect
+{
+	int effect;             // battle_magic_id + 1
+	uint32_t lead_table;    // MAGnnn HitLeadTicks, int32 per hit
+	int hits;               // hits of the table
+	int8_t window[8][2];    // per hit: critical from elapsed s to n of the game's window
+};
+static const ff8_bgate_renzo_effect ff8_bgate_renzo_effects[] = {
+	{160, 0xDAC280, 4, {{23, 34}, {23, 34}, {19, 34}, {23, 38}}}, // 4 hits
+	{141, 0xDE16F8, 5, {{15, 34}, {23, 30}, {7, 26}, {15, 30}, {11, 26}}}, // 5 hits
+	{259, 0xCF06E0, 6, {{15, 30}, {15, 30}, {11, 30}, {11, 26}, {11, 30}, {19, 26}}}, // 6 hits
+	{332, 0xCC6680, 7, {{15, 30}, {15, 26}, {15, 30}, {7, 26}, {15, 30}, {7, 26}, {23, 34}}}, // 7 hits
+	{333, 0xCC3598, 8, {{15, 30}, {11, 30}, {15, 30}, {11, 30}, {15, 30}, {11, 26}, {11, 30}, {23, 34}}}, // 8 hits
+	{159, 0xDAFB38, 4, {{23, 34}, {23, 34}, {23, 30}, {23, 34}}}, // X-ATM092
+	{161, 0xDAA6D8, 6, {{11, 26}, {19, 26}, {15, 26}, {19, 26}, {7, 22}, {11, 22}}}, // Elvoret
+	{334, 0xCC03B0, 6, {{15, 34}, {15, 30}, {15, 30}, {11, 30}, {15, 34}, {15, 30}}}, // Bahamut
+	{335, 0xCB9530, 5, {{15, 26}, {11, 30}, {15, 30}, {11, 30}, {19, 30}}}, // NORG
+	{336, 0xCB26D0, 7, {{15, 30}, {15, 30}, {15, 30}, {11, 26}, {15, 26}, {23, 30}, {19, 26}}}, // Ultima Weapon
+	{337, 0xCAB8C0, 6, {{11, 30}, {15, 30}, {11, 30}, {19, 30}, {11, 30}, {19, 30}}}, // Sorceress
+	{339, 0xCA4AB0, 6, {{23, 34}, {15, 34}, {19, 34}, {23, 30}, {15, 34}, {11, 30}}}, // Adel
+	{340, 0xC9DC40, 0, {}}, // Ultimecia, not traced
+};
+static const int16_t ff8_bgate_gb_bar_lead = 6; // clock units the bar is drawn ahead (drawn a frame late + UI delay)
+static bool ff8_bgate_gb_plain = false;   // a window change applies to this AB (Squall's Attack or Renzokuken)
+static bool ff8_bgate_gb_renzo = false;   // ... and it is a Renzokuken
+static int16_t ff8_bgate_gb_elo[32];      // per window: a press is critical from this elapsed (of the moved window) to 27
+static int16_t ff8_bgate_gb_hwe0[32];     // Renzokuken: the game's HitWindowEnd before the move
+static int16_t ff8_bgate_gb_s[32], ff8_bgate_gb_n[32]; // Renzokuken: critical from s to n, elapsed of the game's window
 
 static unsigned char (__cdecl *ff8_bgate_renzo_open_orig)(int) = nullptr;
 static uint32_t ff8_bgate_renzo_open_ri = 0;
@@ -539,15 +579,52 @@ static uint32_t ff8_bgate_renzo_open_ri = 0;
 unsigned char __cdecl ff8_bgate_renzo_open_hook(int show_trigger_window)
 {
 	const uint8_t *attacker = *(const uint8_t *const *)0x1D98204; // ACTIVE_ENTITY_POINTER, the entity running AB
-	ff8_bgate_gb_plain = show_trigger_window == 0 && attacker && attacker[4] == 0; // com_id 0: Squall
+	const bool squall = attacker && attacker[4] == 0; // com_id 0: Squall
+	const ff8_bgate_renzo_effect *fx = nullptr;
+	if (squall && show_trigger_window != 0)
+	{
+		const int effect = *(const int *)0x1D99A68 + 1; // battle_magic_id + 1: the effect running
+		for (const ff8_bgate_renzo_effect &e : ff8_bgate_renzo_effects)
+			if (e.effect == effect) fx = &e;
+	}
+	ff8_bgate_gb_plain = squall && (show_trigger_window == 0 || fx != nullptr);
+	ff8_bgate_gb_renzo = fx != nullptr;
 	if (ff8_bgate_gb_plain)
 	{
 		int16_t *window_end = (int16_t *)0x1D76752; // Renzokuken_HitWindowEnd
 		const int16_t windows = *(int16_t *)0x1D76792; // MAX_SQUALL_NUMBER_HIT
 		for (int k = 0; k < windows && k < 32; k++)
-			window_end[k] -= ff8_bgate_gb_shift;
-		ff8_bgate_renzo_latches = 0;
+		{
+			if (fx == nullptr)
+			{
+				window_end[k] -= ff8_bgate_gb_shift;
+				continue;
+			}
+			int s, n;
+			if (k < fx->hits)
+			{
+				s = fx->window[k][0];
+				n = fx->window[k][1];
+			}
+			else
+			{
+				// not traced: from the hit animation's start (elapsed 19) to the end of the cut, 4 * (2 - lead) units after it
+				const int lead = (k < 8 ? ((const int32_t *)fx->lead_table)[k] : 2);
+				const int cut = 19 + 8 - 4 * lead;
+				s = 24 < cut + 4 ? 24 : cut + 4;
+				n = cut + 11;
+			}
+			if (k > 0 && s < ff8_bgate_gb_n[k - 1] - (window_end[k] - ff8_bgate_gb_hwe0[k - 1]) + 1)
+				s = ff8_bgate_gb_n[k - 1] - (window_end[k] - ff8_bgate_gb_hwe0[k - 1]) + 1; // after the previous window
+			ff8_bgate_gb_hwe0[k] = window_end[k];
+			ff8_bgate_gb_s[k] = (int16_t)s;
+			ff8_bgate_gb_n[k] = (int16_t)n;
+			window_end[k] += (int16_t)(n - 27);       // the game closes the window at n
+			ff8_bgate_gb_elo[k] = (int16_t)(s - (n - 27));
+		}
 	}
+	if (squall)
+		ff8_bgate_renzo_latches = 0;
 	unreplace_function(ff8_bgate_renzo_open_ri);
 	unsigned char r = ff8_bgate_renzo_open_orig(show_trigger_window);
 	rereplace_function(ff8_bgate_renzo_open_ri);
@@ -569,18 +646,91 @@ unsigned char __cdecl ff8_bgate_renzo_hook()
 	const int16_t linked_before = *linked;
 	const uint8_t flash_before = *(uint8_t *)0x1D767A6, vibrations_before = *(uint8_t *)0x1D76703, renzo_before = *(uint8_t *)0x1D9821E;
 	const int16_t hit_crit_before = hit >= 0 && hit < 16 ? hit_crit[hit] : 0;
+	// the elapsed count this call reads a press at (Renzokuken_UpdateTrigger: clock - HitWindowEnd[hit])
+	const int elapsed = (int)*(int16_t *)0x1D7679A + (int)*(int16_t *)0x1D76798 - (hit >= 0 && hit < 32 ? ((int16_t *)0x1D76752)[hit] : 0);
 	unreplace_function(ff8_bgate_renzo_ri);
 	unsigned char r = ff8_bgate_renzo_orig();
 	rereplace_function(ff8_bgate_renzo_ri);
 	if (ctx) ctx[33] = saved;
-	if (ff8_bgate_gb_plain && linked_before == 0 && *linked >= 20 && *linked < 20 + ff8_bgate_gb_late)
+	if (ff8_bgate_gb_plain && !ff8_bgate_gb_renzo && linked_before == 0 && *linked >= 20 && *linked < 20 + ff8_bgate_gb_late)
 	{
-		// pressed in the first units of the window: a normal hit, without the critical flash and rumble
+		// Attack: pressed in the first units of the window: a normal hit, without the critical flash and rumble
 		*linked = 1;
 		*(uint8_t *)0x1D767A6 = flash_before;      // RENZOKUKEN_SUCCESS_FLASH_TIMER
 		*(uint8_t *)0x1D76703 = vibrations_before; // RENZOKUKEN_PENDING_VIBRATION_COUNT
 		*(uint8_t *)0x1D9821E = renzo_before;      // linked_to_renzo
 		if (hit >= 0 && hit < 16) hit_crit[hit] = hit_crit_before;
+	}
+	else if (ff8_bgate_gb_renzo && linked_before == 0 && *linked != 0 && hit >= 0 && hit < 32)
+	{
+		const bool want = elapsed >= ff8_bgate_gb_elo[hit] && elapsed <= 27;
+		if (*linked >= 20 && !want)
+		{
+			// too early for this window: a normal hit, without the critical flash and rumble
+			*linked = 1;
+			*(uint8_t *)0x1D767A6 = flash_before;      // RENZOKUKEN_SUCCESS_FLASH_TIMER
+			*(uint8_t *)0x1D76703 = vibrations_before; // RENZOKUKEN_PENDING_VIBRATION_COUNT
+			*(uint8_t *)0x1D9821E = renzo_before;      // linked_to_renzo
+			if (hit < 16) hit_crit[hit] = hit_crit_before;
+		}
+		else if (*linked == 1 && want)
+		{
+			// critical for this window although the game's own rule says early: what its critical branch does
+			*linked = (int16_t)(elapsed + 5 >= 20 ? elapsed + 5 : 20);
+			uint8_t *count = (uint8_t *)0x1D76703;
+			if (*count < 4) ((uint8_t *)0x1D766FC)[(*count)++] = 3; // RENZOKUKEN_PENDING_VIBRATIONS
+			*(uint8_t *)0x1D767A6 = 31;
+			*(uint8_t *)0x1D9821E = 1;
+			if (hit < 16) hit_crit[hit] = 1;
+		}
+	}
+	return r;
+}
+
+// The trigger bar (Renzokuken_DrawTriggerWindow 0x4BAB00): each window's block is drawn at 4 * (HitWindowEnd - clock
+// + 16) + 88 and "Trigger!" when the window is active and elapsed + 5 >= 12. For the moved Renzokuken windows, both are
+// drawn GB_BAR_LEAD units ahead (they show about that late): each block's front edge reaches the box's right line
+// (x 88) when R1 becomes critical and its left line (x 44) when it stops, whatever the window's length (the game's
+// speed outside), and "Trigger!" shows while the block of the current window is in the box.
+static unsigned int *(__cdecl *ff8_bgate_renzo_draw_orig)(int *, int) = nullptr;
+static uint32_t ff8_bgate_renzo_draw_ri = 0;
+
+unsigned int *__cdecl ff8_bgate_renzo_draw_hook(int *ot, int prim)
+{
+	int16_t *window_end = (int16_t *)0x1D76752;
+	int16_t *elapsed = (int16_t *)0x1D7679E;   // RENZOKUKEN_WINDOW_ELAPSED_TICKS, of the current (moved) window
+	const int16_t windows = *(int16_t *)0x1D76792, hit = *(int16_t *)0x1D76794;
+	int16_t saved_end[32], saved_elapsed = *elapsed;
+	const bool shift = ff8_bgate_gb_renzo && windows > 0 && windows <= 32;
+	if (shift)
+	{
+		const int clock = (int)*(int16_t *)0x1D76798 + (int)*(int16_t *)0x1D7679A;
+		for (int k = 0; k < windows; k++)
+		{
+			saved_end[k] = window_end[k];
+			const int e = clock - ff8_bgate_gb_hwe0[k] + ff8_bgate_gb_bar_lead, s = ff8_bgate_gb_s[k], n = ff8_bgate_gb_n[k];
+			int u; // block x = 88 + 4 u
+			if (e < s) u = s - e;
+			else if (e <= n) u = -((22 * (e - s) + (n - s)) / (2 * (n - s))); // 0 .. -11 across the box
+			else u = -11 - (e - n);
+			window_end[k] = (int16_t)(clock - 16 + u);
+		}
+		bool show = false;
+		if (hit >= 0 && hit < windows)
+		{
+			const int e = saved_elapsed + (ff8_bgate_gb_n[hit] - 27) + ff8_bgate_gb_bar_lead; // of the game's window
+			show = e >= ff8_bgate_gb_s[hit] && e <= ff8_bgate_gb_n[hit];
+		}
+		*elapsed = show ? 12 : 0;
+	}
+	unreplace_function(ff8_bgate_renzo_draw_ri);
+	unsigned int *r = ff8_bgate_renzo_draw_orig(ot, prim);
+	rereplace_function(ff8_bgate_renzo_draw_ri);
+	if (shift)
+	{
+		for (int k = 0; k < windows; k++)
+			window_end[k] = saved_end[k];
+		*elapsed = saved_elapsed;
 	}
 	return r;
 }
@@ -6397,6 +6547,8 @@ void ff8_bgate_install_hooks()
 	// Squall's gunblade Attack: its critical window on the blade (AB 00 only)
 	ff8_bgate_renzo_open_orig = (unsigned char(__cdecl *)(int))0x4BA560;
 	ff8_bgate_renzo_open_ri = replace_function(0x4BA560, (void *)ff8_bgate_renzo_open_hook);
+	ff8_bgate_renzo_draw_orig = (unsigned int *(__cdecl *)(int *, int))0x4BAB00;
+	ff8_bgate_renzo_draw_ri = replace_function(0x4BAB00, (void *)ff8_bgate_renzo_draw_hook);
 
 	// Game time / battle countdown at native 60 ticks/s
 	ff8_bgate_savemap_tick_orig = (int(__cdecl *)())0x4701B0;
