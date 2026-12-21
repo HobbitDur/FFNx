@@ -516,6 +516,43 @@ void __cdecl ff8_bgate_boost_hook()
 // vanilla clock tick for tick.
 static unsigned char (__cdecl *ff8_bgate_renzo_orig)() = nullptr;
 static uint32_t ff8_bgate_renzo_ri = 0;
+static uint32_t ff8_bgate_renzo_latches = 0;
+
+// --- Squall's gunblade Attack (AB 00: no trigger bar): the critical R1 window is the blade on the monster ---
+// AB builds the windows from the frame counts of its list (0x4BA4C0: HitWindowEnd = 4*frames - 27, the end
+// of the slash animation 40 + 2 frames) and the trigger code makes a press critical for the 12 clock units
+// (200 ms) from elapsed 15 to 27. The blade crosses the monster during the 4 frames of anim 40 (d0w/d0c
+// animations), on screen about 50 to 183 ms after anim 40 starts at 30 fps; the window ran from about 50-67
+// to 250-284 ms: it closed long after the blade had left. For Squall's plain gunblade attack (Attack and
+// both cuts of 2x Cut; not Renzokuken, AB 01; not Seifer, whose slash was not measured) the window now ends
+// GB_SHIFT units sooner and a press in its first GB_LATE units is a normal hit, as an early press always was:
+// critical from 50 to 184 ms after anim 40 starts (AutoTest R1 sweep, 2026-12-20). The latch count starts
+// again at each AB, so the window opens at the same point of every attack (it moved by 2 units from one
+// attack to the next with the parity of a global count).
+static const int16_t ff8_bgate_gb_shift = 4; // clock units (1/60 s)
+static const int16_t ff8_bgate_gb_late = 5;  // first units of the window that are not critical
+static bool ff8_bgate_gb_plain = false;
+
+static unsigned char (__cdecl *ff8_bgate_renzo_open_orig)(int) = nullptr;
+static uint32_t ff8_bgate_renzo_open_ri = 0;
+
+unsigned char __cdecl ff8_bgate_renzo_open_hook(int show_trigger_window)
+{
+	const uint8_t *attacker = *(const uint8_t *const *)0x1D98204; // ACTIVE_ENTITY_POINTER, the entity running AB
+	ff8_bgate_gb_plain = show_trigger_window == 0 && attacker && attacker[4] == 0; // com_id 0: Squall
+	if (ff8_bgate_gb_plain)
+	{
+		int16_t *window_end = (int16_t *)0x1D76752; // Renzokuken_HitWindowEnd
+		const int16_t windows = *(int16_t *)0x1D76792; // MAX_SQUALL_NUMBER_HIT
+		for (int k = 0; k < windows && k < 32; k++)
+			window_end[k] -= ff8_bgate_gb_shift;
+		ff8_bgate_renzo_latches = 0;
+	}
+	unreplace_function(ff8_bgate_renzo_open_ri);
+	unsigned char r = ff8_bgate_renzo_open_orig(show_trigger_window);
+	rereplace_function(ff8_bgate_renzo_open_ri);
+	return r;
+}
 
 unsigned char __cdecl ff8_bgate_renzo_hook()
 {
@@ -523,14 +560,28 @@ unsigned char __cdecl ff8_bgate_renzo_hook()
 	uint8_t saved = ctx ? ctx[33] : 0;
 	if (ctx && ctx[33])
 	{
-		static uint32_t latches = 0;
-		if ((latches++ % ff8_bgate_n) != 0)
+		if ((ff8_bgate_renzo_latches++ % ff8_bgate_n) != 0)
 			ctx[33] = 0; // this latch does not move the clock
 	}
+	int16_t *linked = (int16_t *)0x1D7679C;  // LINKED_CRIT_DAMAGE: 0 until R1, then elapsed + 5 (>= 20 critical) or 1
+	const int16_t hit = *(int16_t *)0x1D76794; // CURRENT_SQUALL_NB_HIT
+	int16_t *hit_crit = (int16_t *)0x1D76772; // word_1D76772[hit]: this hit was critical
+	const int16_t linked_before = *linked;
+	const uint8_t flash_before = *(uint8_t *)0x1D767A6, vibrations_before = *(uint8_t *)0x1D76703, renzo_before = *(uint8_t *)0x1D9821E;
+	const int16_t hit_crit_before = hit >= 0 && hit < 16 ? hit_crit[hit] : 0;
 	unreplace_function(ff8_bgate_renzo_ri);
 	unsigned char r = ff8_bgate_renzo_orig();
 	rereplace_function(ff8_bgate_renzo_ri);
 	if (ctx) ctx[33] = saved;
+	if (ff8_bgate_gb_plain && linked_before == 0 && *linked >= 20 && *linked < 20 + ff8_bgate_gb_late)
+	{
+		// pressed in the first units of the window: a normal hit, without the critical flash and rumble
+		*linked = 1;
+		*(uint8_t *)0x1D767A6 = flash_before;      // RENZOKUKEN_SUCCESS_FLASH_TIMER
+		*(uint8_t *)0x1D76703 = vibrations_before; // RENZOKUKEN_PENDING_VIBRATION_COUNT
+		*(uint8_t *)0x1D9821E = renzo_before;      // linked_to_renzo
+		if (hit >= 0 && hit < 16) hit_crit[hit] = hit_crit_before;
+	}
 	return r;
 }
 
@@ -6343,6 +6394,9 @@ void ff8_bgate_install_hooks()
 	// Renzokuken / gunblade trigger clock at native pace (1 latch in n counts)
 	ff8_bgate_renzo_orig = (unsigned char(__cdecl *)())0x4BA6C0;
 	ff8_bgate_renzo_ri = replace_function(0x4BA6C0, (void *)ff8_bgate_renzo_hook);
+	// Squall's gunblade Attack: its critical window on the blade (AB 00 only)
+	ff8_bgate_renzo_open_orig = (unsigned char(__cdecl *)(int))0x4BA560;
+	ff8_bgate_renzo_open_ri = replace_function(0x4BA560, (void *)ff8_bgate_renzo_open_hook);
 
 	// Game time / battle countdown at native 60 ticks/s
 	ff8_bgate_savemap_tick_orig = (int(__cdecl *)())0x4701B0;
