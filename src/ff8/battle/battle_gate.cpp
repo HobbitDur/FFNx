@@ -518,19 +518,29 @@ static unsigned char (__cdecl *ff8_bgate_renzo_orig)() = nullptr;
 static uint32_t ff8_bgate_renzo_ri = 0;
 static uint32_t ff8_bgate_renzo_latches = 0;
 
-// --- Squall's gunblade Attack (AB 00: no trigger bar): the critical R1 window is the blade on the monster ---
-// AB builds the windows from the frame counts of its list (0x4BA4C0: HitWindowEnd = 4*frames - 27, the end
-// of the slash animation 40 + 2 frames) and the trigger code makes a press critical for the 12 clock units
-// (200 ms) from elapsed 15 to 27. The blade crosses the monster during the 4 frames of anim 40 (d0w/d0c
-// animations), on screen about 50 to 183 ms after anim 40 starts at 30 fps; the window ran from about 50-67
-// to 250-284 ms: it closed long after the blade had left. For Squall's plain gunblade attack (Attack and
-// both cuts of 2x Cut; not Renzokuken, AB 01; not Seifer, whose slash was not measured) the window now ends
-// GB_SHIFT units sooner and a press in its first GB_LATE units is a normal hit, as an early press always was:
-// critical from 50 to 184 ms after anim 40 starts (AutoTest R1 sweep, 2026-12-20). The latch count starts
-// again at each AB, so the window opens at the same point of every attack (it moved by 2 units from one
-// attack to the next with the parity of a global count).
-static const int16_t ff8_bgate_gb_shift = 4; // clock units (1/60 s)
-static const int16_t ff8_bgate_gb_late = 5;  // first units of the window that are not critical
+// --- Gunblade Attack of Squall and Seifer (AB 00: no trigger bar): the critical R1 window is the blade on the monster ---
+// AB builds the windows from the frame counts of its list (0x4BA4C0: HitWindowEnd = 4*frames - 27, near the end
+// of the slash animation: 40 for Squall, 34 for Seifer) and the trigger code makes a press critical for the 12 clock
+// units (200 ms) from elapsed 15 to 27. The blade crosses the monster during the 4 frames of the slash animation (d0w/d0c,
+// d6w/d6c), on screen about 50 to 183 ms after it starts at 30 fps; the window ran from about 50-67 to 250-284 ms for
+// both (Seifer's up to 33 ms later): it closed long after the blade had left. For their plain gunblade
+// attack (Attack and both cuts of 2x Cut; not Renzokuken, AB 01) the window now ends `shift` units sooner and a press
+// in its first `late` units is a normal hit, as an early press always was: critical from 50 to 184 ms after the slash
+// animation starts (AutoTest R1 sweeps, Squall 2026-12-20, Seifer 2026-12-23). The latch count starts again at each AB,
+// so the window opens at the same point of every attack (it moved by 2 units from one attack to the next with the
+// parity of a global count). The windows are laid out from the frame counts of the list, the second cut of 2x Cut starts
+// when the first one's sequence is over: its window has its own shift (0 for Squall, 8 for Seifer).
+struct ff8_bgate_gb_attack
+{
+	uint8_t com_id;   // character
+	int16_t shift[2]; // the first cut's window ends this many clock units (1/60 s) sooner, 2x Cut's second one's
+	int16_t late;     // first units of the window that are not critical
+};
+static const ff8_bgate_gb_attack ff8_bgate_gb_attacks[] = {
+	{0, {4, 0}, 5}, // Squall
+	{6, {4, 8}, 5}, // Seifer
+};
+static int16_t ff8_bgate_gb_late = 0; // of the running attack
 // Squall's Renzokuken (AB 01, trigger bar): each hit's critical R1 window is Squall's downswing, from the moment the
 // raised gunblade starts coming down to the end of the cut it leaves on the monster, on screen. The windows were set
 // from AutoTest traces of every Renzokuken (2026-12-21): the gunblade's base and tip each effect tick (the effect's trail
@@ -572,7 +582,7 @@ static const ff8_bgate_renzo_effect ff8_bgate_renzo_effects[] = {
 	{343, 0xC891C0, 5, {{11, 30}, {11, 30}, {23, 30}, {11, 30}, {23, 30}}}, // Griever
 };
 static const int16_t ff8_bgate_gb_bar_lead = 6; // clock units the bar is drawn ahead (drawn a frame late + UI delay)
-static bool ff8_bgate_gb_plain = false;   // a window change applies to this AB (Squall's Attack or Renzokuken)
+static bool ff8_bgate_gb_plain = false;   // a window change applies to this AB (Squall's or Seifer's Attack, Renzokuken)
 static bool ff8_bgate_gb_renzo = false;   // ... and it is a Renzokuken
 static int16_t ff8_bgate_gb_elo[32];      // per window: a press is critical from this elapsed (of the moved window) to 27
 static int16_t ff8_bgate_gb_hwe0[32];     // Renzokuken: the game's HitWindowEnd before the move
@@ -585,6 +595,12 @@ unsigned char __cdecl ff8_bgate_renzo_open_hook(int show_trigger_window)
 {
 	const uint8_t *attacker = *(const uint8_t *const *)0x1D98204; // ACTIVE_ENTITY_POINTER, the entity running AB
 	const bool squall = attacker && attacker[4] == 0; // com_id 0: Squall
+	const ff8_bgate_gb_attack *plain = nullptr;
+	if (attacker && show_trigger_window == 0)
+	{
+		for (const ff8_bgate_gb_attack &a : ff8_bgate_gb_attacks)
+			if (a.com_id == attacker[4]) plain = &a;
+	}
 	const ff8_bgate_renzo_effect *fx = nullptr;
 	if (squall && show_trigger_window != 0)
 	{
@@ -592,7 +608,8 @@ unsigned char __cdecl ff8_bgate_renzo_open_hook(int show_trigger_window)
 		for (const ff8_bgate_renzo_effect &e : ff8_bgate_renzo_effects)
 			if (e.effect == effect) fx = &e;
 	}
-	ff8_bgate_gb_plain = squall && (show_trigger_window == 0 || fx != nullptr);
+	ff8_bgate_gb_plain = plain != nullptr || fx != nullptr;
+	ff8_bgate_gb_late = plain != nullptr ? plain->late : 0;
 	ff8_bgate_gb_renzo = fx != nullptr;
 	if (ff8_bgate_gb_plain)
 	{
@@ -602,7 +619,7 @@ unsigned char __cdecl ff8_bgate_renzo_open_hook(int show_trigger_window)
 		{
 			if (fx == nullptr)
 			{
-				window_end[k] -= ff8_bgate_gb_shift;
+				window_end[k] -= plain->shift[k > 0 ? 1 : 0];
 				continue;
 			}
 			int s, n;
@@ -628,7 +645,7 @@ unsigned char __cdecl ff8_bgate_renzo_open_hook(int show_trigger_window)
 			ff8_bgate_gb_elo[k] = (int16_t)(s - (n - 27));
 		}
 	}
-	if (squall)
+	if (squall || plain != nullptr)
 		ff8_bgate_renzo_latches = 0;
 	unreplace_function(ff8_bgate_renzo_open_ri);
 	unsigned char r = ff8_bgate_renzo_open_orig(show_trigger_window);
