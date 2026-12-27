@@ -324,7 +324,8 @@ namespace flare124
 						}
 						colour = pool[k].colour;
 					}
-				if (busy) r->counter = 0;
+				// more than 3 casts in one action (Cronos, Selphie's Slot): wait for one of the 3 target tasks to end
+				if (busy || TaskQueueFull(QTargets())) r->counter = 0;
 				else
 				{
 					TargetNode *t = (TargetNode *)AddTaskToQueue(QTargets(), ORIG_TargetTask);

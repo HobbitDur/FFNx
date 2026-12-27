@@ -334,6 +334,20 @@ namespace ff8fx
 		}
 	}
 
+	int most_casts(int effect_id)
+	{
+		if (!ff8_battle_fx_native) return 3; // the game's own code does not wait
+		switch (effect_id)
+		{
+		case 14:  // Death: one reaper at a time, the next cast waits for its end
+		case 36:  // Confuse: waits for a place in its pools (mag036_confuse.cpp)
+		case 124: // Flare: waits for one of its 3 target tasks (mag124_flare.cpp)
+		case 223: // Meteor: its script starts again after each cast (LoopSequenceOrFinish)
+			return 28; // (BATTLE_TASK_68_DATA 0x1D280C4 has 32 records, one per cast; some left for what follows the casts)
+		}
+		return 3;
+	}
+
 	void install_hosted()
 	{
 		if (g_installed || !FF8_US_VERSION) return;

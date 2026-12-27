@@ -88,6 +88,13 @@ namespace ff8fx
 		template<typename F> inline F fn(uint32_t addr) { return (F)addr; }
 
 		// task queues
+		// Every node of the queue's pool is running: AddTaskToQueue (0x508360) would return 0
+		inline bool TaskQueueFull(const TaskQueue *q)
+		{
+			int running = 0;
+			for (const TaskNode *node = q->head; node; node = node->next) running++;
+			return running >= q->capacity;
+		}
 		inline int ExecuteTaskQueue(TaskQueue *q) { return fn<int (__cdecl *)(TaskQueue *)>(0x508420)(q); }
 		inline void InitTaskQueuePool(TaskQueue *q, void *pool, uint32_t node_size, int count) { fn<void (__cdecl *)(TaskQueue *, void *, uint32_t, int)>(0x508300)(q, pool, node_size, count); }
 		inline TaskNode *AddTaskToQueue(TaskQueue *q, uint32_t task_fn) { return fn<TaskNode *(__cdecl *)(TaskQueue *, uint32_t)>(0x508360)(q, task_fn); }
@@ -223,6 +230,9 @@ namespace ff8fx
 	// tick call is not hooked and the ports stay off (g_active false) outside verify_tick().
 	// install() does nothing afterwards.
 	void install_hosted();
+	// How many casts one action may hold for this effect (kernel effect id): 3 as in vanilla (Triple), more for the effects
+	// whose code starts them one after another and waits for a free place (Cronos's SlotMoreCasts.dll, Selphie's Slot)
+	int most_casts(int effect_id);
 	// One effect tick (queue = C3_28_GF_data_pointer, orig = the original tick call target)
 	// exactly as the verifier's own 0x50093A hook runs it: verified against the original when
 	// the running effect's module is ported and fits the snapshot (ff8_battle_fx_verify), the

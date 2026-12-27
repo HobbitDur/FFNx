@@ -263,7 +263,12 @@ namespace confuse
 			MEM<uint32_t>(R(0x26A8E9C)) = v2;
 		}
 		x::Effect_UpdateTargetPosFromBones(node);
-		callp(states[S8(node, 0x29)], node);
+		// State 4 starts the next cast (node +0x2A) while casts are left (+0x58). With more than 3 in one action (Cronos, Selphie's
+		// Slot) it waits for a place in the pools: 4 emitters, 3 screen flashes, 3 actor systems. Never full with 3 or fewer.
+		const bool wait_for_place = S8(node, 0x29) == 4 && S8(node, 0x2A) < S16(node, 0x58)
+			&& (eng::TaskQueueFull((const TaskQueue *)R(Q_EMITTER)) || eng::TaskQueueFull((const TaskQueue *)R(Q_FLASH))
+				|| eng::TaskQueueFull((const TaskQueue *)R(Q_ACTORS)));
+		if (!wait_for_place) callp(states[S8(node, 0x29)], node);
 		U16(node, 0x5E) = 0;
 		MEM<uint16_t>(R(0x26A9BAA)) = 0;
 		MEM<uint16_t>(R(0x26A9B9A)) = 0;
