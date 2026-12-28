@@ -339,6 +339,8 @@ namespace ff8fx
 		if (!ff8_battle_fx_native) return 3; // the game's own code does not wait
 		switch (effect_id)
 		{
+		case 2:   // Fire: each director starts the next one, 12 ticks apart; its pool of 150 is no fuller than with 3 (about 125)
+		case 3:   // Thunder: waits for one of its 3 bolts (mag003_thunder.cpp)
 		case 14:  // Death: one reaper at a time, the next cast waits for its end
 		case 36:  // Confuse: waits for a place in its pools (mag036_confuse.cpp)
 		case 124: // Flare: waits for one of its 3 target tasks (mag124_flare.cpp)

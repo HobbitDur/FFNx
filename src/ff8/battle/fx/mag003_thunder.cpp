@@ -198,7 +198,8 @@ namespace thunder003
 						busy = true;
 						break;
 					}
-				if (busy) r->counter = 0;
+				// more than 3 casts in one action (Cronos): wait for one of the 3 bolts to end
+				if (busy || TaskQueueFull(&Queues().second)) r->counter = 0;
 				else
 				{
 					BoltNode *b = (BoltNode *)AddTaskToQueue(&Queues().second, ORIG_BoltTask);
