@@ -2082,6 +2082,19 @@ static bool ff8_bgate_cam_new_step(const int32_t *a, const int32_t *b)
 	return cut;
 }
 
+// the camera words went from a to b on this tick: a cut? (same rule as ff8_bgate_cam_new_step, nothing noted)
+static bool ff8_bgate_cam_would_cut(const int16_t *a, const int16_t *b)
+{
+	for (int i = 0; i < 6; i++)
+	{
+		const int k = ff8_bgate_cam_comp[i];
+		const int32_t step = (int32_t)b[k] - a[k];
+		if (abs(step) > FF8_BGATE_CAM_CUT) return true;
+		if (!ff8_bgate_cam_foreseen && abs(step) > FF8_BGATE_CAM_CUT_STEP && abs(step - ff8_bgate_cam_step[i]) > FF8_BGATE_CAM_CUT_STEP) return true;
+	}
+	return false;
+}
+
 int __cdecl ff8_bgate_updatecam_hook()
 {
 	int32_t *g = (int32_t *)0xB8B7F0; // eye SVECTOR, look-at SVECTOR (as 4 dwords)
@@ -5296,11 +5309,11 @@ static bool ff8_bgate_fx_held_camera(int16_t world[3], int16_t lookat[3])
 // PROJECTION LEFT BY THE EFFECT'S TICK, on a camera cut. An effect tick can set the GTE projection distance itself (the GF
 // engine ends every tick with Call_Bs_parseCamera2(field of view): ParseCamera2 0x56CD00), and what the battle draws
 // after the effect in the same frame (the stage) is projected with it. On the tick that cuts to a new shot with another
-// field of view, the real frame shows the old view through the new field of view (Ifrit's cut to the sky: the old shot
-// zoomed 512/288). The held frames of a cut hold that real frame (the camera words and the field of view of C[N-1]), but
-// they started from the old projection and the held draw puts the GTE back as it found it: the stage went back to the
-// old zoom for one frame, then the new shot (a flash). So the projection the real tick left is noted, and on the held
-// frames of a cut it is set again after the effect's turn, as the real frame had it.
+// field of view, vanilla shows the old view through the new field of view for one tick (Ifrit's cut to the sky: the old
+// shot zoomed 512/288; Brothers and Leviathan too), then the new shot: an odd frame. Here the old shot keeps its own
+// projection until the new camera is used: the projection is put back after a tick that cuts (ff8_bgate_cam_would_cut).
+// A cut that rule does not see (the engine's player moved the camera after the tick): the projection the real tick left
+// is noted and set again after the effect's turn on the held frames, so that they show the same zoom as the real frame.
 static bool ff8_bgate_fx_tick_h_set = false; // the last real effect tick changed the GTE projection
 static int32_t ff8_bgate_fx_tick_h = 0;      // ... to this value (GTE control register 26, H)
 
@@ -5328,11 +5341,23 @@ int __cdecl ff8_bgate_effect_tick_gate(void *effect_ctx)
 	}
 	int32_t *gte_h = (int32_t *)(0x1CA927C + 26 * 4);
 	const int32_t h_before = *gte_h;
+	int16_t cam_before[8];
+	memcpy(cam_before, (void *)0xB8B7F0, sizeof(cam_before));
 	// 1 on held frames: still running (don't let the caller clear the effect pointer)
 	int r = ff8_bgate_gate_tick(effect_ctx, ff8_bgate_effect_tick_orig, 1);
 	if (r == 0) ff8_bgate_fx_fast_end = false; // (asked for on the effect's last tick)
 	if (ff8_bgate_phase == 0)
 	{
+		// The tick cut to a shot with another field of view: its camera is only used from the next tick on, so what is
+		// drawn after the effect (the stage) is still the old shot, with its own projection (also on the held frames,
+		// which start from it).
+		if (ff8_bgate_n > 1 && *gte_h != h_before && ff8_bgate_cam_would_cut(cam_before, (const int16_t *)0xB8B7F0))
+		{
+			if (ff8_battle_fx_held_check)
+				ffnx_info("30fps cut: effect %d frame f=%u, the old shot keeps its projection %d (the tick set %d)\n",
+					*(int *)0x1D99A68 + 1, ff8_bgate_frame_no, h_before, *gte_h);
+			*gte_h = h_before;
+		}
 		ff8_bgate_fx_tick_h_set = *gte_h != h_before;
 		ff8_bgate_fx_tick_h = *gte_h;
 	}
