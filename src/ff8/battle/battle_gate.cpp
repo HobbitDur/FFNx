@@ -5304,13 +5304,33 @@ static bool ff8_bgate_fx_held_camera(int16_t world[3], int16_t lookat[3])
 static bool ff8_bgate_fx_tick_h_set = false; // the last real effect tick changed the GTE projection
 static int32_t ff8_bgate_fx_tick_h = 0;      // ... to this value (GTE control register 26, H)
 
+// The end of an effect at twice its speed: its hits are all given, only its smoke and sparks are left, and another magic of
+// the same turn waits for it (Cronos AddCast.dll, through FF8Battle30's export). One tick per host frame, each drawn by the
+// tick itself: nothing is recorded nor replayed until the effect ends.
+static bool ff8_bgate_fx_fast_end = false;
+
+void ff8_bgate_finish_effect_fast()
+{
+	ff8_bgate_fx_fast_end = ff8_bgate_n > 1;
+}
+
 int __cdecl ff8_bgate_effect_tick_gate(void *effect_ctx)
 {
 	ff8_bgate_R = &ff8_bgate_rec_fx;
+	if (ff8_bgate_fx_fast_end)
+	{
+		ff8_bgate_tail_drop(ff8_bgate_R);
+		ff8_bgate_fxv_live = ff8_bgate_prov_live = false;
+		ff8_bgate_fx_replay_ok = false;
+		const int running = ff8_bgate_effect_tick_orig(effect_ctx);
+		if (running == 0) ff8_bgate_fx_fast_end = false;
+		return running;
+	}
 	int32_t *gte_h = (int32_t *)(0x1CA927C + 26 * 4);
 	const int32_t h_before = *gte_h;
 	// 1 on held frames: still running (don't let the caller clear the effect pointer)
 	int r = ff8_bgate_gate_tick(effect_ctx, ff8_bgate_effect_tick_orig, 1);
+	if (r == 0) ff8_bgate_fx_fast_end = false; // (asked for on the effect's last tick)
 	if (ff8_bgate_phase == 0)
 	{
 		ff8_bgate_fx_tick_h_set = *gte_h != h_before;

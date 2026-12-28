@@ -31,6 +31,8 @@ extern bool ff8_bgate_active;
 extern int ff8_bgate_n;
 
 void ff8_bgate_mid_frame_input();
+// The running effect plays what is left of it at twice its speed (its hits are given, another magic waits for its end).
+void ff8_bgate_finish_effect_fast();
 void ff8_bgate_install_hooks();
 // Vanilla 15 fps battle: nothing gated, only the diagnostics, to compare against.
 void ff8_bgate_install_reference();
