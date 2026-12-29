@@ -160,6 +160,10 @@ namespace earthquake
 		int32_t d = xl_Sqrt(add32(mul32(dz, dz), mul32(dx, dx)));
 		uint8_t *blk = PTR(col, 0xBC);                                    // ecx
 		int32_t h = (int32_t)(uint32_t)RT();                              // [ebp-4]: the dispatcher's ecx
+		// 30 fps layer: the targets start riding one tick before the water column's first draw makes its state block:
+		// the original then takes that never-written value as the wave's height and throws every target far out of the
+		// picture for one tick. No wave yet: flat ground.
+		FX_HELD(h = 0;)
 		if (blk != nullptr)
 		{
 			if (d > S16(blk, 0x9E))
